@@ -1,4 +1,4 @@
-from app.governance.rules import MinimumApproverRule, BuildValidationRule, MainBranchRule
+from app.governance.rules import MinimumApproverRule, BuildValidationRule, MainBranchRule, PolicyBypassRule
 from app.governance.scoring import score_findings
 
 
@@ -11,6 +11,21 @@ def test_approval_rule_reports_missing_policy():
 def test_approval_rule_accepts_two_approvers():
     policies = [{"is_enabled": True, "type": "minimumApproverCount", "settings": {"minimumApproverCount": 2}}]
     assert MinimumApproverRule().evaluate({}, policies)["status"] == "PASS"
+
+
+def test_one_approver_is_required():
+    policies = [{"is_enabled": True, "type": "minimumApproverCount", "settings": {"minimumApproverCount": 1}}]
+    assert MinimumApproverRule().evaluate({}, policies)["status"] == "PASS"
+
+
+def test_creator_vote_counts_as_optional_review_is_rejected():
+    policies = [{"is_enabled": True, "type": "minimumApproverCount", "settings": {"minimumApproverCount": 1, "creatorVoteCounts": True}}]
+    assert MinimumApproverRule().evaluate({}, policies)["status"] == "FAIL"
+
+
+def test_force_push_is_rejected():
+    policies = [{"is_enabled": True, "type": "permissions", "settings": {"allowForcePush": True}}]
+    assert PolicyBypassRule().evaluate({}, policies)["status"] == "FAIL"
 
 
 def test_build_rule_reports_missing_build():

@@ -57,11 +57,14 @@ class MinimumApproverRule(Rule):
     def evaluate(self, repository: dict, policies: list[dict]) -> dict:
         enabled = [p for p in policies if p.get("is_enabled") and p.get("type", "").lower().replace(" ", "") in {"minimumapprovercount", "minimumreviewers", "requiredreviewer"}]
         if not enabled:
-            return self.finding(repository, "FAIL", "No enabled minimum reviewer policy was found.", "Configure at least two required reviewers for pull requests.")
+            return self.finding(repository, "FAIL", "No enabled minimum reviewer policy was found.", "Configure at least one required reviewer for pull requests.")
         minimum = max((p.get("settings", {}).get("minimumApproverCount", p.get("settings", {}).get("minimumReviewerCount", 0)) for p in enabled), default=0)
-        if minimum >= 2:
-            return self.finding(repository, "PASS", f"The minimum reviewer count is {minimum}.", "Maintain the configured reviewer requirement.")
-        return self.finding(repository, "FAIL", f"The effective minimum reviewer count is {minimum}.", "Set the minimum reviewer count to at least two.")
+        creator_votes = any(p.get("settings", {}).get("creatorVoteCounts") is True for p in enabled)
+        if minimum >= 1 and not creator_votes:
+            return self.finding(repository, "PASS", f"The minimum reviewer count is {minimum}, and creator self-approval is not counted.", "Maintain the pull-request reviewer requirement.")
+        if minimum < 1:
+            return self.finding(repository, "FAIL", f"The effective minimum reviewer count is {minimum}.", "Set the minimum reviewer count to at least one.")
+        return self.finding(repository, "FAIL", "The pull-request policy allows the creator's vote to count.", "Disable creator vote counting so at least one external reviewer is required.")
 
 
 class BuildValidationRule(Rule):
@@ -85,12 +88,22 @@ class PolicyBypassRule(Rule):
 
     def evaluate(self, repository: dict, policies: list[dict]) -> dict:
         if policies == []:
-            return self.finding(repository, "NEEDS_REVIEW", "Policy bypass configuration could not be retrieved.", "Verify branch policy and permissions access, then retry.")
+            return self.finding(repository, "NEEDS_REVIEW", "Policy bypass and force-push configuration could not be retrieved.", "Verify branch policy and permissions access, then retry.")
         for policy in policies:
             settings = policy.get("settings") or {}
-            if settings.get("allowBypass") is True:
-                return self.finding(repository, "NEEDS_REVIEW", "Policy bypass permissions may allow users to bypass protections.", "Review bypass identities and restrict bypass permissions.")
-        return self.finding(repository, "PASS", "No unrestricted policy bypass configuration was detected.", "Periodically review bypass permissions.")
+            unrestricted = (
+                settings.get("allowBypass") is True
+                or settings.get("allowForcePush") is True
+                or settings.get("forcePushAllowed") is True
+            )
+            if unrestricted:
+                return self.finding(repository, "FAIL", "Force push or policy bypass is permitted.", "Restrict force pushes and require review before bypassing branch protections.")
+
+            restriction_fields = ("allowBypass", "allowForcePush", "forcePushAllowed")
+            if any(field in settings for field in restriction_fields):
+                return self.finding(repository, "PASS", "Force push and policy bypass restrictions are explicitly configured.", "Periodically review branch permissions and bypass identities.")
+
+        return self.finding(repository, "NEEDS_REVIEW", "Force push and policy bypass restrictions could not be verified from policy configuration.", "Verify Azure DevOps permissions and enforce restricted force push and bypass access.")
 
 
 RULES: list[Rule] = [MainBranchRule(), BranchProtectionRule(), MinimumApproverRule(), BuildValidationRule(), PolicyBypassRule()]
