@@ -9,8 +9,10 @@ V1.0 is a read-only, microservices-based dashboard for repository inventory and 
 - Five basic governance rules with PASS, FAIL, and NEEDS_REVIEW results
 - Configurable weighted governance scoring
 - SQLite assessment history
-- Mock mode for credential-free development
-- Optional live Azure DevOps read-only integration
+- Live Azure DevOps repository discovery across all accessible projects
+- Optional mock mode for automated tests and credential-free development
+- CSV governance export from the dashboard
+- Current findings separate from assessment history
 
 ## Architecture
 
@@ -38,7 +40,7 @@ Open `http://localhost:3000`.
 
 ## Mock mode
 
-Mock mode is the default. It loads synthetic repositories and policies from [sample-data/repositories.json](sample-data/repositories.json) and [sample-data/policies.json](sample-data/policies.json). No Azure DevOps credentials are required.
+Mock mode is explicit test/development data and is not the production default. It loads synthetic repositories and policies from [sample-data/repositories.json](sample-data/repositories.json) and [sample-data/policies.json](sample-data/policies.json). Set `APP_MODE=mock` only when testing without Azure DevOps.
 
 ## Azure DevOps mode
 
@@ -47,12 +49,12 @@ Set these environment variables on the integration service:
 ```text
 APP_MODE=azure
 AZURE_DEVOPS_ORG_URL=https://dev.azure.com/your-org
-AZURE_DEVOPS_PROJECT=your-project
+AZURE_DEVOPS_PROJECT=
 AZURE_DEVOPS_PAT=your-read-only-pat
 AZURE_DEVOPS_API_TIMEOUT_SECONDS=10
 ```
 
-Use the PAT only for local development. It must have narrowly scoped read permissions and must be rotated and protected. TLS verification remains enabled.
+Leave `AZURE_DEVOPS_PROJECT` empty to scan every project visible to the PAT. Set it to a project name or ID only to restrict discovery to one project. Use the PAT only for local development. It must have narrowly scoped read permissions and must be rotated and protected. TLS verification remains enabled.
 
 ## Local development
 
@@ -103,6 +105,12 @@ See [docs/api-documentation.md](docs/api-documentation.md).
 ## Security
 
 See [docs/security.md](docs/security.md). V1.0 is read-only and has no policy modification, permission modification, pull request, or repository write endpoints.
+
+## Governance and findings
+
+The dashboard evaluates the repository default branch. A refresh replaces current findings for each repository; assessment history remains separate. PASS results affect the score but are not displayed as actionable findings. The minimum reviewer requirement is 1, creator vote counting is not accepted, and explicit force-push or policy-bypass permissions cause a finding unless restrictions are confirmed.
+
+The Overview page provides CSV export, coverage, current findings, and repository governance totals.
 
 ## Known limitations
 
