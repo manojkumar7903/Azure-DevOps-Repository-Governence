@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.core.config import Settings, get_settings
 from app.database.database import Base, engine, get_db
@@ -85,7 +86,12 @@ async def prohibited_post():
 
 @router.get("/findings", response_model=list)
 async def findings(db: Session = Depends(get_db), severity: str | None = None):
-    query = db.query(Finding)
+    latest_assessment_ids = (
+        db.query(func.max(Assessment.id).label("latest_id"))
+        .group_by(Assessment.repository_id)
+        .subquery()
+    )
+    query = db.query(Finding).join(Assessment).filter(Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id)))
     if severity:
         query = query.filter(Finding.severity == severity.lower())
     return [
@@ -113,7 +119,12 @@ async def overview(db: Session = Depends(get_db)):
     for item in assessments:
         latest.setdefault(item.repository_id, item)
     scores = [item.score for item in latest.values()]
-    findings = db.query(Finding).join(Assessment).count()
+    latest_assessment_ids = (
+        db.query(func.max(Assessment.id).label("latest_id"))
+        .group_by(Assessment.repository_id)
+        .subquery()
+    )
+    findings = db.query(Finding).join(Assessment).filter(Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id))).count()
     return {
         "repository_count": len(repositories),
         "assessed_count": len(latest),
@@ -130,7 +141,15 @@ async def dashboard_summary(db: Session = Depends(get_db)):
     latest = {}
     for item in assessments:
         latest.setdefault(item.repository_id, item)
-    critical_findings = db.query(Finding).join(Assessment).filter(Finding.severity == "critical").count()
+    latest_assessment_ids = (
+        db.query(func.max(Assessment.id).label("latest_id"))
+        .group_by(Assessment.repository_id)
+        .subquery()
+    )
+    critical_findings = db.query(Finding).join(Assessment).filter(
+        Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id)),
+        Finding.severity == "critical",
+    ).count()
     scores = [item.score for item in latest.values()]
     return {
         "total_repositories": len(repositories),

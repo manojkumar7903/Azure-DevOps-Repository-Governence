@@ -50,8 +50,9 @@ class AssessmentService:
             "is_enabled": p.get("is_enabled"), "is_blocking": p.get("is_blocking"),
             "settings": p.get("settings", {}),
         } for p in policies]
-        findings = [finding for rule in RULES if (finding := rule.evaluate(repo_dict, normalized)) is not None]
-        score, grade, status, summary = score_assessment(findings)
+        evaluated_findings = [finding for rule in RULES if (finding := rule.evaluate(repo_dict, normalized)) is not None]
+        findings = [finding for finding in evaluated_findings if finding["status"] in {"FAIL", "NEEDS_REVIEW"}]
+        score, grade, status, summary = score_assessment(evaluated_findings)
         assessment = Assessment(
             repository_id=repository_id, score=score, grade=grade, status=status,
             assessed_at=datetime.now(timezone.utc).replace(tzinfo=None), policy_count=len(normalized),
@@ -61,6 +62,16 @@ class AssessmentService:
         )
         self.db.add(assessment)
         self.db.flush()
+
+        stale_findings = (
+            self.db.query(Finding)
+            .join(Assessment, Finding.assessment_id == Assessment.id)
+            .filter(Assessment.repository_id == repository_id)
+            .all()
+        )
+        for stale_finding in stale_findings:
+            self.db.delete(stale_finding)
+
         for finding in findings:
             self.db.add(Finding(assessment_id=assessment.id, **finding))
         self.db.commit()
