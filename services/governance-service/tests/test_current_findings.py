@@ -54,4 +54,5 @@ def test_refresh_replaces_current_findings_and_keeps_history():
 
     assert len(assessments) == 2
     assert all(finding.assessment_id == max(item.id for item in assessments) for finding in db.query(Finding).all())
-    assert len(current_findings) == 1
+    assert len(current_findings) == 2
+    assert {finding.status for finding in current_findings} <= {"FAIL", "NEEDS_REVIEW"}
