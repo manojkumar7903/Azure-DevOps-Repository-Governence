@@ -4,7 +4,11 @@ services:
       context: .
       dockerfile: services/azure-devops-integration-service/Dockerfile
     environment:
-      APP_MODE: mock
+      APP_MODE: ${APP_MODE:-azure}
+      AZURE_DEVOPS_ORG_URL: ${AZURE_DEVOPS_ORG_URL:-}
+      AZURE_DEVOPS_PROJECT: ${AZURE_DEVOPS_PROJECT:-}
+      AZURE_DEVOPS_PAT: ${AZURE_DEVOPS_PAT:-}
+      AZURE_DEVOPS_API_TIMEOUT_SECONDS: ${AZURE_DEVOPS_API_TIMEOUT_SECONDS:-10}
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     ports:
       - "8002:8002"

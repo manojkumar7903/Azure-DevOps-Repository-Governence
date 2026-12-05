@@ -22,7 +22,7 @@ async def health(settings: Settings = Depends(get_settings)):
 @router.get("/azure-devops/connection")
 async def connection(settings: Settings = Depends(get_settings)):
     mode = settings.app_mode.lower()
-    return {"configured": mode == "azure" and bool(settings.azure_devops_org_url and settings.azure_devops_project), "mode": mode}
+    return {"configured": mode == "azure" and bool(settings.azure_devops_org_url and settings.azure_devops_pat), "mode": mode}
 
 
 @router.get("/azure-devops/projects", response_model=list[Project])

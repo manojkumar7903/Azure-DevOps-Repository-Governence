@@ -15,6 +15,8 @@ class RepositoryService:
         self.sample_dir = Path("/app/sample-data") if Path("/app/sample-data").exists() else Path(__file__).resolve().parents[4] / "sample-data"
         self.client = None
         if settings.app_mode.lower() == "azure":
+            if not settings.azure_devops_org_url or not settings.azure_devops_pat:
+                return
             self.client = AzureDevOpsClient(settings.azure_devops_org_url, settings.azure_devops_pat, settings.azure_devops_api_timeout_seconds)
 
     def _load_sample(self, filename: str) -> list:
@@ -23,7 +25,9 @@ class RepositoryService:
 
     async def projects(self) -> list[Project]:
         if self.client is None:
-            return [Project(**item) for item in self._load_sample("projects.json")]
+            if self.settings.app_mode.lower() == "mock":
+                return [Project(**item) for item in self._load_sample("projects.json")]
+            return []
         try:
             payload = await self.client.projects()
             return [Project(id=str(item["id"]), name=item["name"], description=item.get("description")) for item in payload.get("value", [])]
@@ -34,7 +38,9 @@ class RepositoryService:
 
     async def repositories(self) -> list[Repository]:
         if self.client is None:
-            return [Repository(**item) for item in self._load_sample("repositories.json")]
+            if self.settings.app_mode.lower() == "mock":
+                return [Repository(**item) for item in self._load_sample("repositories.json")]
+            return []
 
         try:
             projects_payload = await self.client.projects()
@@ -69,6 +75,8 @@ class RepositoryService:
 
     async def policies(self, repository_id: str | None = None) -> list[Policy]:
         if self.client is None:
+            if self.settings.app_mode.lower() != "mock":
+                return []
             items = self._load_sample("policies.json")
             if repository_id:
                 items = [item for item in items if item["repository_id"] == repository_id]

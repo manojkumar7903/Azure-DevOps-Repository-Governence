@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "Azure DevOps Integration Service"
-    app_mode: str = "mock"
+    app_mode: str = "azure"
     azure_devops_org_url: str = ""
     azure_devops_project: str = ""
     azure_devops_pat: str = ""
