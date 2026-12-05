@@ -19,6 +19,37 @@ async def health(settings: Settings = Depends(get_settings)):
     return Health(status="healthy", mode=mode)
 
 
+@router.get("/azure-devops/connection")
+async def connection(settings: Settings = Depends(get_settings)):
+    mode = settings.app_mode.lower()
+    return {"configured": mode == "azure" and bool(settings.azure_devops_org_url and settings.azure_devops_project), "mode": mode}
+
+
+@router.get("/azure-devops/projects", response_model=list[Project])
+async def azure_projects(service: RepositoryService = Depends(get_service)):
+    return await service.projects()
+
+
+@router.get("/azure-devops/repositories", response_model=list[Repository])
+async def azure_repositories(service: RepositoryService = Depends(get_service)):
+    return await service.repositories()
+
+
+@router.get("/azure-devops/repositories/{repository_id}", response_model=Repository)
+async def azure_repository(repository_id: str, service: RepositoryService = Depends(get_service)):
+    items = await service.repositories()
+    for item in items:
+        if item.id == repository_id:
+            return item
+    from fastapi import HTTPException
+    raise HTTPException(status_code=404, detail="Repository not found")
+
+
+@router.get("/azure-devops/repositories/{repository_id}/policies", response_model=list[Policy])
+async def azure_policies(repository_id: str, service: RepositoryService = Depends(get_service)):
+    return await service.policies(repository_id)
+
+
 @router.get("/projects", response_model=list[Project])
 async def projects(service: RepositoryService = Depends(get_service)):
     return await service.projects()
