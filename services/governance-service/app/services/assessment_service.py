@@ -4,7 +4,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.governance.rules import RULES
-from app.governance.scoring import score_findings
+from app.governance.scoring import score_assessment
 from app.models.models import Assessment, Finding, Repository
 from app.services.integration_client import IntegrationClient
 
@@ -44,10 +44,13 @@ class AssessmentService:
             "settings": p.get("settings", {}),
         } for p in policies]
         findings = [finding for rule in RULES if (finding := rule.evaluate(repo_dict, normalized)) is not None]
-        score, grade, status = score_findings(findings)
+        score, grade, status, summary = score_assessment(findings)
         assessment = Assessment(
             repository_id=repository_id, score=score, grade=grade, status=status,
             assessed_at=datetime.now(timezone.utc).replace(tzinfo=None), policy_count=len(normalized),
+            evaluated_rules=summary["evaluated_rules"], passed_rules=summary["passed_rules"],
+            failed_rules=summary["failed_rules"], rules_requiring_review=summary["rules_requiring_review"],
+            provisional=summary["provisional"],
         )
         self.db.add(assessment)
         self.db.flush()

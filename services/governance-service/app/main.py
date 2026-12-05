@@ -21,7 +21,12 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
-    allow_methods=["GET", "OPTIONS", "HEAD"],
+    allow_methods=["GET", "POST", "OPTIONS", "HEAD"],
     allow_headers=["*"],
 )
 app.include_router(router)
+
+
+@app.get("/health")
+async def health_alias():
+    return {"status": "healthy", "database": "sqlite"}

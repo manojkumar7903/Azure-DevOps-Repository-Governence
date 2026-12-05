@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "weights": {
+    "MAIN_BRANCH_EXISTS": 30,
+    "BRANCH_PROTECTION": 30,
+    "MINIMUM_REVIEWERS": 25,
+    "BUILD_VALIDATION": 20,
+    "POLICY_BYPASS": 25
+  },
+  "rules": [
+    {
+      "id": "MAIN_BRANCH_EXISTS",
+      "name": "Default branch exists",
+      "severity": "CRITICAL",
+      "enabled": true
+    },
+    {
+      "id": "BRANCH_PROTECTION",
+      "name": "Default branch protection",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "MINIMUM_REVIEWERS",
+      "name": "Minimum reviewers",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "BUILD_VALIDATION",
+      "name": "Build validation",
+      "severity": "HIGH",
+      "enabled": true
+    },
+    {
+      "id": "POLICY_BYPASS",
+      "name": "Policy bypass permissions",
+      "severity": "MEDIUM",
+      "enabled": true
+    }
+  ]
+}

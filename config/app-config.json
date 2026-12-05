@@ -4,5 +4,5 @@
   "mockMode": true,
   "ports": {"frontend": 3000, "governance": 8001, "integration": 8002},
   "corsOrigins": ["http://localhost:3000", "http://127.0.0.1:3000"],
-  "rules": ["MINIMUM_APPROVERS", "BUILD_VALIDATION", "DISABLED_REPOSITORY"]
+  "rules": ["MAIN_BRANCH_EXISTS", "BRANCH_PROTECTION", "MINIMUM_REVIEWERS", "BUILD_VALIDATION", "POLICY_BYPASS"]
 }

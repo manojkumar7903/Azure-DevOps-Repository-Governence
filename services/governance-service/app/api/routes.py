@@ -62,6 +62,22 @@ async def assessments(limit: int = Query(default=100, ge=1, le=500), db: Session
     return db.query(Assessment).order_by(Assessment.assessed_at.desc()).limit(limit).all()
 
 
+@router.post("/assessments/run")
+async def run_assessments(service: AssessmentService = Depends(get_assessment_service)):
+    try:
+        return await service.assess_all()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Integration service unavailable") from exc
+
+
+@router.get("/assessments/{assessment_id}", response_model=AssessmentRead)
+async def assessment(assessment_id: int, db: Session = Depends(get_db)):
+    item = db.get(Assessment, assessment_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+    return item
+
+
 @router.post("/assessments", include_in_schema=False)
 async def prohibited_post():
     raise HTTPException(status_code=405, detail="V1.0 is read-only")
@@ -103,6 +119,24 @@ async def overview(db: Session = Depends(get_db)):
         "average_score": round(sum(scores) / len(scores), 1) if scores else 0.0,
         "finding_count": findings,
         "compliance": {status: sum(1 for item in latest.values() if item.status == status) for status in ("compliant", "mostly-compliant", "needs-attention", "non-compliant")},
+    }
+
+
+@router.get("/dashboard/summary")
+async def dashboard_summary(db: Session = Depends(get_db)):
+    repositories = db.query(Repository).all()
+    assessments = db.query(Assessment).order_by(Assessment.assessed_at.desc()).all()
+    latest = {}
+    for item in assessments:
+        latest.setdefault(item.repository_id, item)
+    critical_findings = db.query(Finding).join(Assessment).filter(Finding.severity == "critical").count()
+    scores = [item.score for item in latest.values()]
+    return {
+        "total_repositories": len(repositories),
+        "compliant_repositories": sum(1 for item in latest.values() if item.status == "PASS"),
+        "repositories_requiring_attention": sum(1 for item in latest.values() if item.status != "PASS"),
+        "critical_findings": critical_findings,
+        "overall_governance_score": round(sum(scores) / len(scores), 1) if scores else 0.0,
     }
 
 
