@@ -1,0 +1,6 @@
+[
+  {"id":"repo-100","name":"payments-api","project_id":"project-1","project_name":"Platform","default_branch":"refs/heads/main","is_disabled":false,"web_url":"https://dev.azure.com/example/Platform/_git/payments-api"},
+  {"id":"repo-101","name":"customer-portal","project_id":"project-1","project_name":"Platform","default_branch":"refs/heads/main","is_disabled":false,"web_url":"https://dev.azure.com/example/Platform/_git/customer-portal"},
+  {"id":"repo-102","name":"legacy-worker","project_id":"project-2","project_name":"Operations","default_branch":"refs/heads/master","is_disabled":true,"web_url":"https://dev.azure.com/example/Operations/_git/legacy-worker"},
+  {"id":"repo-103","name":"data-pipeline","project_id":"project-2","project_name":"Operations","default_branch":"refs/heads/main","is_disabled":false,"web_url":"https://dev.azure.com/example/Operations/_git/data-pipeline"}
+]

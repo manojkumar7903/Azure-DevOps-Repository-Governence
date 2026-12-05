@@ -1,0 +1,52 @@
+services:
+  integration:
+    build:
+      context: .
+      dockerfile: services/azure-devops-integration-service/Dockerfile
+    environment:
+      APP_MODE: mock
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  governance:
+    build:
+      context: .
+      dockerfile: services/governance-service/Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/governance.db
+      INTEGRATION_BASE_URL: http://integration:8002
+      INTEGRATION_TIMEOUT_SECONDS: 10
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    depends_on:
+      integration:
+        condition: service_healthy
+    ports:
+      - "8001:8001"
+    volumes:
+      - governance-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_BASE_URL: http://localhost:8001
+    depends_on:
+      governance:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  governance-data:

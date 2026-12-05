@@ -1,0 +1,8 @@
+[
+  {"id":"policy-100","repository_id":"repo-100","type":"minimumApproverCount","display_name":"Minimum reviewer count","is_enabled":true,"is_blocking":true,"settings":{"minimumApproverCount":2}},
+  {"id":"policy-101","repository_id":"repo-100","type":"requiredReviewer","display_name":"Required reviewer","is_enabled":true,"is_blocking":true,"settings":{"requiredReviewerIds":["reviewer-1"]}},
+  {"id":"policy-102","repository_id":"repo-100","type":"build","display_name":"Build validation","is_enabled":true,"is_blocking":true,"settings":{"buildDefinitionId":"42","displayName":"CI build","validDuration":720}},
+  {"id":"policy-103","repository_id":"repo-101","type":"minimumApproverCount","display_name":"Minimum reviewer count","is_enabled":true,"is_blocking":true,"settings":{"minimumApproverCount":1}},
+  {"id":"policy-104","repository_id":"repo-102","type":"minimumApproverCount","display_name":"Minimum reviewer count","is_enabled":false,"is_blocking":false,"settings":{"minimumApproverCount":1}},
+  {"id":"policy-105","repository_id":"repo-103","type":"build","display_name":"Build validation","is_enabled":true,"is_blocking":true,"settings":{"buildDefinitionId":"43","displayName":"Data validation","validDuration":1440}}
+]

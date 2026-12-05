@@ -1,0 +1,49 @@
+from fastapi import APIRouter, Depends, Query
+
+from app.core.config import Settings, get_settings
+from app.schemas.models import Health, Policy, Project, Repository
+from app.services.repository_service import RepositoryService
+
+router = APIRouter(prefix="/api/v1")
+
+
+def get_service(settings: Settings = Depends(get_settings)) -> RepositoryService:
+    return RepositoryService(settings)
+
+
+@router.get("/health", response_model=Health)
+async def health(settings: Settings = Depends(get_settings)):
+    mode = settings.app_mode.lower()
+    if mode not in {"mock", "azure"}:
+        mode = "mock"
+    return Health(status="healthy", mode=mode)
+
+
+@router.get("/projects", response_model=list[Project])
+async def projects(service: RepositoryService = Depends(get_service)):
+    return await service.projects()
+
+
+@router.get("/repositories", response_model=list[Repository])
+async def repositories(service: RepositoryService = Depends(get_service)):
+    return await service.repositories()
+
+
+@router.get("/repositories/{repository_id}", response_model=Repository)
+async def repository(repository_id: str, service: RepositoryService = Depends(get_service)):
+    items = await service.repositories()
+    for item in items:
+        if item.id == repository_id:
+            return item
+    from fastapi import HTTPException
+    raise HTTPException(status_code=404, detail="Repository not found")
+
+
+@router.get("/repositories/{repository_id}/policies", response_model=list[Policy])
+async def policies(repository_id: str, service: RepositoryService = Depends(get_service)):
+    return await service.policies(repository_id)
+
+
+@router.get("/policies", response_model=list[Policy])
+async def all_policies(service: RepositoryService = Depends(get_service)):
+    return await service.policies()
