@@ -90,7 +90,8 @@ async def findings(db: Session = Depends(get_db), severity: str | None = None):
         query = query.filter(Finding.severity == severity.lower())
     return [
         {"id": f.id, "assessment_id": f.assessment_id, "repository_id": f.assessment.repository_id,
-         "rule_id": f.rule_id, "severity": f.severity, "title": f.title,
+         "repository_name": f.repository_name or f.assessment.repository.name,
+         "rule_id": f.rule_id, "status": f.status, "severity": f.severity, "title": f.title,
          "description": f.description, "recommendation": f.recommendation}
         for f in query.order_by(Finding.id.desc()).all()
     ]

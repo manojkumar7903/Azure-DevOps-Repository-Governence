@@ -16,5 +16,10 @@ export const api = {
   findings: (severity?: string) => get<Finding[]>(`/findings${severity ? `?severity=${encodeURIComponent(severity)}` : ''}`),
   history: (repositoryId?: string) => get<Assessment[]>(`/history${repositoryId ? `?repository_id=${encodeURIComponent(repositoryId)}` : ''}`),
   assessments: () => get<Assessment[]>('/assessments'),
+  runAssessment: async () => {
+    const response = await fetch(`${baseUrl}/api/v1/assessments/run`, { method: 'POST' });
+    if (!response.ok) throw new Error(`Assessment refresh failed (${response.status})`);
+    return response.json() as Promise<Assessment[]>;
+  },
   settings: () => get<Settings>('/settings'),
 };

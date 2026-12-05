@@ -16,6 +16,13 @@ class AssessmentService:
 
     async def sync_repositories(self) -> list[Repository]:
         remote = await self.integration.repositories()
+        remote_ids = {item["id"] for item in remote}
+        existing_ids = {repo.id for repo in self.db.query(Repository).all()}
+        for stale_id in existing_ids - remote_ids:
+            stale = self.db.get(Repository, stale_id)
+            if stale is not None:
+                self.db.delete(stale)
+
         for item in remote:
             repo = self.db.get(Repository, item["id"])
             if repo is None:

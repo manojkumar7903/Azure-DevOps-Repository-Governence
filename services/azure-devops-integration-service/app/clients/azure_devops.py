@@ -24,3 +24,7 @@ class AzureDevOpsClient:
     async def policies(self, project: str | None = None) -> dict:
         path = f"{project}/_apis/policy/configurations?api-version=7.1" if project else "_apis/policy/configurations?api-version=7.1"
         return await self.get(path)
+
+    async def git_refs(self, project: str, repository_id: str) -> dict:
+        path = f"{project}/_apis/git/repositories/{repository_id}/refs?api-version=7.1"
+        return await self.get(path)
