@@ -1,4 +1,5 @@
 import os
+import sys
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -10,6 +11,8 @@ try:
     database_url = settings.database_url
     if os.getenv("TEST_DATABASE_URL"):
         database_url = os.environ["TEST_DATABASE_URL"]
+    elif "pytest" in sys.modules and database_url.startswith("sqlite"):
+        database_url = "sqlite:///:memory:"
     engine = create_engine(
         database_url,
         connect_args={"check_same_thread": False} if database_url.startswith("sqlite") else {},
