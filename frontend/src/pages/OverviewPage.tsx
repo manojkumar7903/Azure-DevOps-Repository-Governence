@@ -24,7 +24,9 @@ export default function OverviewPage() {
     const link = document.createElement('a');
     link.href = url;
     link.download = `repository-governance-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
   };
 
