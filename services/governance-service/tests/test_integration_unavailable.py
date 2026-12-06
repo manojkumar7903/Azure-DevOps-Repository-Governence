@@ -2,10 +2,9 @@ import json
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-
 from app.api.routes import get_assessment_service
 from app.main import app
+from fastapi.testclient import TestClient
 
 
 class UnavailableAssessmentService:

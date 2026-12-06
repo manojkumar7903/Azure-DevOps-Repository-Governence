@@ -1,9 +1,8 @@
 import json
 
 import pytest
-
-from app.governance.config import GovernanceConfig, load_governance_config, reset_governance_config
-from app.governance.rules import MinimumApproverRule, BuildValidationRule, MainBranchRule, PolicyBypassRule
+from app.governance.config import load_governance_config, reset_governance_config
+from app.governance.rules import BuildValidationRule, MainBranchRule, MinimumApproverRule, PolicyBypassRule
 from app.governance.scoring import score_assessment, score_findings
 
 

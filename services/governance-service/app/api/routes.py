@@ -1,13 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
-from sqlalchemy import func
-
 from app.core.config import Settings, get_settings
-from app.database.database import Base, engine, get_db
+from app.database.database import get_db
 from app.models.models import Assessment, Finding, Repository
 from app.schemas.models import AssessmentRead, Health, RepositoryRead
 from app.services.assessment_service import AssessmentService
 from app.services.integration_client import IntegrationClient
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/v1")
 

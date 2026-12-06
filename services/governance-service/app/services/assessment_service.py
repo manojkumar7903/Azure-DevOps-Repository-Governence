@@ -1,14 +1,12 @@
-from datetime import datetime, timezone
 import json
-
-import httpx
-from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
 from app.governance.config import get_governance_config
 from app.governance.rules import RULES
 from app.governance.scoring import score_assessment
 from app.models.models import Assessment, Finding, Repository
 from app.services.integration_client import IntegrationClient
+from sqlalchemy.orm import Session
 
 
 class AssessmentService:
