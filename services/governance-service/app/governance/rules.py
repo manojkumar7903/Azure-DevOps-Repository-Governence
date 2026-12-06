@@ -2,8 +2,6 @@ from abc import ABC, abstractmethod
 
 from app.governance.config import get_governance_config
 
-from app.governance.config import get_governance_config
-
 
 class Rule(ABC):
     rule_id: str

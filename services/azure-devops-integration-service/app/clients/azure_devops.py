@@ -3,7 +3,6 @@ import email.utils
 from datetime import datetime, timezone
 
 import httpx
-
 from app.core.api_versions import AZURE_DEVOPS_REST_API_VERSION
 from app.core.exceptions import (
     AzureAuthenticationError,

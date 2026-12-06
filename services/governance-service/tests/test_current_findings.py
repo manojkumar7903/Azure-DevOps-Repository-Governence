@@ -1,9 +1,8 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from app.database.database import Base
 from app.models.models import Assessment, Finding, Repository
 from app.services.assessment_service import AssessmentService
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 
 class FakeIntegration:

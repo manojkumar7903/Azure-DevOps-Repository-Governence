@@ -2,8 +2,6 @@ import asyncio
 
 import httpx
 import pytest
-from pydantic import ValidationError
-
 from app.clients.azure_devops import AzureDevOpsClient
 from app.core.config import Settings
 from app.core.exceptions import (
@@ -13,6 +11,7 @@ from app.core.exceptions import (
     AzureTimeoutError,
 )
 from app.services.repository_service import RepositoryService
+from pydantic import ValidationError
 
 
 def test_projects_pagination_uses_continuation_header():

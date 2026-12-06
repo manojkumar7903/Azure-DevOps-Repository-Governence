@@ -1,4 +1,4 @@
-from app.governance.config import GovernanceConfig, get_governance_config
+from app.governance.config import get_governance_config
 
 
 def score_assessment(findings: list[dict], weights: dict[str, float] | None = None) -> dict:

@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, Query
-
 from app.core.config import Settings, get_settings
 from app.schemas.models import Health, Policy, Project, Repository
 from app.services.repository_service import RepositoryService
+from fastapi import APIRouter, Depends
 
 router = APIRouter(prefix="/api/v1")
 
