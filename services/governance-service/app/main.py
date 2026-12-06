@@ -6,12 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
 from app.core.config import get_settings
 from app.database.database import Base, engine, migrate_sqlite_schema
+from app.governance.config import load_governance_config
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_governance_config()
     Base.metadata.create_all(bind=engine)
     migrate_sqlite_schema()
     yield

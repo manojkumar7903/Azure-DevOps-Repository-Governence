@@ -22,11 +22,8 @@ def get_assessment_service(db: Session = Depends(get_db), integration: Integrati
 
 @router.get("/health", response_model=Health)
 async def health(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
-    try:
-        db.execute(__import__("sqlalchemy").text("SELECT 1"))
-        database = "sqlite" if settings.database_url.startswith("sqlite") else "configured"
-    except Exception:
-        database = "in-memory"
+    db.execute(__import__("sqlalchemy").text("SELECT 1"))
+    database = "sqlite" if settings.database_url.startswith("sqlite") else "configured"
     return Health(status="healthy", database=database)
 
 
@@ -98,7 +95,8 @@ async def findings(db: Session = Depends(get_db), severity: str | None = None):
         {"id": f.id, "assessment_id": f.assessment_id, "repository_id": f.assessment.repository_id,
          "repository_name": f.repository_name or f.assessment.repository.name,
          "rule_id": f.rule_id, "status": f.status, "severity": f.severity, "title": f.title,
-         "description": f.description, "recommendation": f.recommendation}
+         "description": f.description, "recommendation": f.recommendation,
+         "weight": f.weight, "contribution": f.contribution}
         for f in query.order_by(Finding.id.desc()).all()
     ]
 

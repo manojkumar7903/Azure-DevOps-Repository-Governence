@@ -4,7 +4,7 @@ V1.0 provides read-only repository inventory and governance assessment for Azure
 
 ## Run with Docker
 
-1. Copy `.env.example` to `.env`. The default Docker mode is Azure; set `APP_MODE=mock` only for test data.
+1. Copy `.env.example` to `.env`. The default Docker mode is mock; set `APP_MODE=azure` explicitly for live Azure DevOps access.
 2. Set `AZURE_DEVOPS_ORG_URL` and `AZURE_DEVOPS_PAT`. Leave `AZURE_DEVOPS_PROJECT` empty to scan all accessible projects.
 3. Run `docker compose up --build`.
 4. Open http://localhost:3000.

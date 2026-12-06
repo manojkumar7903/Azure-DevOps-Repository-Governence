@@ -40,7 +40,7 @@ Open `http://localhost:3000`.
 
 ## Mock mode
 
-Mock mode is explicit test/development data and is not the production default. It loads synthetic repositories and policies from [sample-data/repositories.json](sample-data/repositories.json) and [sample-data/policies.json](sample-data/policies.json). Set `APP_MODE=mock` only when testing without Azure DevOps.
+Mock mode is the safe fresh-install default and loads synthetic repositories and policies from [sample-data/repositories.json](sample-data/repositories.json) and [sample-data/policies.json](sample-data/policies.json). Set `APP_MODE=azure` explicitly and provide a valid organization URL and PAT for live Azure DevOps access.
 
 ## Azure DevOps mode
 

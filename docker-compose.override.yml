@@ -1,0 +1,10 @@
+services:
+  integration:
+    ports:
+      - "8002:8002"
+    environment:
+      APP_MODE: ${APP_MODE:-mock}
+
+  governance:
+    ports:
+      - "8001:8001"

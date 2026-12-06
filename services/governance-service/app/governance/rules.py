@@ -1,5 +1,9 @@
 from abc import ABC, abstractmethod
 
+from app.governance.config import get_governance_config
+
+from app.governance.config import get_governance_config
+
 
 class Rule(ABC):
     rule_id: str
@@ -10,14 +14,24 @@ class Rule(ABC):
     def evaluate(self, repository: dict, policies: list[dict]) -> dict:
         pass
 
+    def config(self):
+        config = get_governance_config()
+        return next((rule for rule in config.rules if rule.id == self.rule_id), None)
+
     def finding(self, repository: dict, status: str, description: str, recommendation: str) -> dict:
+        config = get_governance_config()
+        rule_config = next((rule for rule in config.rules if rule.id == self.rule_id), None)
+        severity = rule_config.severity.value if rule_config else self.severity
+        rule_config = self.config()
+        name = rule_config.name if rule_config else self.name
+        severity = rule_config.severity.value.lower() if rule_config else self.severity
         return {
             "rule_id": self.rule_id,
-            "rule_name": self.name,
+            "rule_name": name,
             "repository_name": repository.get("name", "Unknown repository"),
             "status": status,
-            "severity": self.severity,
-            "title": self.name,
+            "severity": severity,
+            "title": name,
             "description": description,
             "recommendation": recommendation,
         }
@@ -55,15 +69,18 @@ class MinimumApproverRule(Rule):
     severity = "high"
 
     def evaluate(self, repository: dict, policies: list[dict]) -> dict:
+        config = get_governance_config()
+        required = config.minimum_reviewer_count
+        creator_votes_allowed = config.creator_vote_counts_allowed
         enabled = [p for p in policies if p.get("is_enabled") and p.get("type", "").lower().replace(" ", "") in {"minimumapprovercount", "minimumreviewers", "requiredreviewer"}]
         if not enabled:
-            return self.finding(repository, "FAIL", "No enabled minimum reviewer policy was found.", "Configure at least one required reviewer for pull requests.")
+            return self.finding(repository, "FAIL", "No enabled minimum reviewer policy was found.", f"Configure at least {required} required reviewer(s) for pull requests.")
         minimum = max((p.get("settings", {}).get("minimumApproverCount", p.get("settings", {}).get("minimumReviewerCount", 0)) for p in enabled), default=0)
         creator_votes = any(p.get("settings", {}).get("creatorVoteCounts") is True for p in enabled)
-        if minimum >= 1 and not creator_votes:
-            return self.finding(repository, "PASS", f"The minimum reviewer count is {minimum}, and creator self-approval is not counted.", "Maintain the pull-request reviewer requirement.")
-        if minimum < 1:
-            return self.finding(repository, "FAIL", f"The effective minimum reviewer count is {minimum}.", "Set the minimum reviewer count to at least one.")
+        if minimum >= required and (creator_votes_allowed or not creator_votes):
+            return self.finding(repository, "PASS", f"The minimum reviewer count is {minimum}; creator vote counting is {'allowed' if creator_votes_allowed else 'not counted'}.", "Maintain the configured pull-request reviewer requirement.")
+        if minimum < required:
+            return self.finding(repository, "FAIL", f"The effective minimum reviewer count is {minimum}; at least {required} is required.", f"Set the minimum reviewer count to at least {required}.")
         return self.finding(repository, "FAIL", "The pull-request policy allows the creator's vote to count.", "Disable creator vote counting so at least one external reviewer is required.")
 
 
@@ -91,18 +108,12 @@ class PolicyBypassRule(Rule):
             return self.finding(repository, "NEEDS_REVIEW", "Policy bypass and force-push configuration could not be retrieved.", "Verify branch policy and permissions access, then retry.")
         for policy in policies:
             settings = policy.get("settings") or {}
-            unrestricted = (
-                settings.get("allowBypass") is True
-                or settings.get("allowForcePush") is True
-                or settings.get("forcePushAllowed") is True
-            )
+            unrestricted = settings.get("allowBypass") is True or settings.get("allowForcePush") is True or settings.get("forcePushAllowed") is True
             if unrestricted:
                 return self.finding(repository, "FAIL", "Force push or policy bypass is permitted.", "Restrict force pushes and require review before bypassing branch protections.")
-
             restriction_fields = ("allowBypass", "allowForcePush", "forcePushAllowed")
             if any(field in settings for field in restriction_fields):
                 return self.finding(repository, "PASS", "Force push and policy bypass restrictions are explicitly configured.", "Periodically review branch permissions and bypass identities.")
-
         return self.finding(repository, "NEEDS_REVIEW", "Force push and policy bypass restrictions could not be verified from policy configuration.", "Verify Azure DevOps permissions and enforce restricted force push and bypass access.")
 
 

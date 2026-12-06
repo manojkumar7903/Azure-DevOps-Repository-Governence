@@ -4,14 +4,12 @@ services:
       context: .
       dockerfile: services/azure-devops-integration-service/Dockerfile
     environment:
-      APP_MODE: ${APP_MODE:-azure}
+      APP_MODE: ${APP_MODE:-mock}
       AZURE_DEVOPS_ORG_URL: ${AZURE_DEVOPS_ORG_URL:-}
       AZURE_DEVOPS_PROJECT: ${AZURE_DEVOPS_PROJECT:-}
       AZURE_DEVOPS_PAT: ${AZURE_DEVOPS_PAT:-}
       AZURE_DEVOPS_API_TIMEOUT_SECONDS: ${AZURE_DEVOPS_API_TIMEOUT_SECONDS:-10}
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-    ports:
-      - "8002:8002"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
       interval: 30s
@@ -30,8 +28,6 @@ services:
     depends_on:
       integration:
         condition: service_healthy
-    ports:
-      - "8001:8001"
     volumes:
       - governance-data:/data
     healthcheck:

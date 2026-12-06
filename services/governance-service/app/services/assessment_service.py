@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+import json
 
 import httpx
 from sqlalchemy.orm import Session
 
+from app.governance.config import get_governance_config
 from app.governance.rules import RULES
 from app.governance.scoring import score_assessment
 from app.models.models import Assessment, Finding, Repository
@@ -50,30 +52,53 @@ class AssessmentService:
             "is_enabled": p.get("is_enabled"), "is_blocking": p.get("is_blocking"),
             "settings": p.get("settings", {}),
         } for p in policies]
-        evaluated_findings = [finding for rule in RULES if (finding := rule.evaluate(repo_dict, normalized)) is not None]
-        findings = [finding for finding in evaluated_findings if finding["status"] in {"FAIL", "NEEDS_REVIEW"}]
-        score, grade, status, summary = score_assessment(evaluated_findings)
+        config = get_governance_config()
+        enabled_ids = {rule.id for rule in config.rules if rule.enabled}
+        evaluated_findings = [
+            finding
+            for rule in RULES
+            if rule.rule_id in enabled_ids
+            and (finding := rule.evaluate(repo_dict, normalized)) is not None
+        ]
+        result = score_assessment(evaluated_findings, dict(config.weights))
+        applied_weights = {
+            rule_id: float(weight)
+            for rule_id, weight in config.weights.items()
+            if rule_id in enabled_ids
+        }
         assessment = Assessment(
-            repository_id=repository_id, score=score, grade=grade, status=status,
-            assessed_at=datetime.now(timezone.utc).replace(tzinfo=None), policy_count=len(normalized),
-            evaluated_rules=summary["evaluated_rules"], passed_rules=summary["passed_rules"],
-            failed_rules=summary["failed_rules"], rules_requiring_review=summary["rules_requiring_review"],
-            provisional=summary["provisional"],
+            repository_id=repository_id,
+            score=result["total_score"],
+            grade=result["grade"],
+            status=result["overall_status"],
+            assessed_at=datetime.now(timezone.utc).replace(tzinfo=None),
+            policy_count=len(normalized),
+            evaluated_rules=result["evaluated_rules"],
+            passed_rules=result["passed_rules"],
+            failed_rules=result["failed_rules"],
+            rules_requiring_review=result["rules_requiring_review"],
+            provisional=result["provisional"],
+            rule_config_version=config.version,
+            applied_weights=json.dumps(applied_weights, sort_keys=True),
+            rule_contributions=json.dumps(result["rule_contributions"], sort_keys=True),
+            total_applicable_weight=result["total_applicable_weight"],
+            earned_weight=result["earned_weight"],
+            methodology=result["methodology"],
+            explanation=result["explanation"],
         )
         self.db.add(assessment)
         self.db.flush()
 
-        stale_findings = (
-            self.db.query(Finding)
-            .join(Assessment, Finding.assessment_id == Assessment.id)
-            .filter(Assessment.repository_id == repository_id)
-            .all()
-        )
-        for stale_finding in stale_findings:
-            self.db.delete(stale_finding)
-
-        for finding in findings:
-            self.db.add(Finding(assessment_id=assessment.id, **finding))
+        for finding in evaluated_findings:
+            if finding["status"] not in {"FAIL", "NEEDS_REVIEW"}:
+                continue
+            contribution = result["rule_contributions"][finding["rule_id"]]
+            self.db.add(Finding(
+                assessment_id=assessment.id,
+                weight=contribution["weight"],
+                contribution=contribution["contribution"],
+                **finding,
+            ))
         self.db.commit()
         self.db.refresh(assessment)
         return assessment

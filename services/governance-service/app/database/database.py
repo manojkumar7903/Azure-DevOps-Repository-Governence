@@ -1,3 +1,5 @@
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -5,11 +7,19 @@ from app.core.config import get_settings
 
 settings = get_settings()
 try:
-    engine = create_engine(settings.database_url, connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {})
+    database_url = settings.database_url
+    if os.getenv("TEST_DATABASE_URL"):
+        database_url = os.environ["TEST_DATABASE_URL"]
+    engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False} if database_url.startswith("sqlite") else {},
+    )
     with engine.connect():
         pass
-except Exception:
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+except Exception as exc:
+    raise RuntimeError(
+        f"Database configuration error: unable to initialize DATABASE_URL={settings.database_url!r}"
+    ) from exc
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -26,11 +36,20 @@ def migrate_sqlite_schema() -> None:
             "failed_rules": "INTEGER NOT NULL DEFAULT 0",
             "rules_requiring_review": "INTEGER NOT NULL DEFAULT 0",
             "provisional": "BOOLEAN NOT NULL DEFAULT 0",
+            "rule_config_version": "VARCHAR",
+            "applied_weights": "TEXT",
+            "rule_contributions": "TEXT",
+            "total_applicable_weight": "FLOAT",
+            "earned_weight": "FLOAT",
+            "methodology": "TEXT",
+            "explanation": "TEXT",
         },
         "findings": {
             "rule_name": "VARCHAR NOT NULL DEFAULT ''",
             "repository_name": "VARCHAR NOT NULL DEFAULT ''",
             "status": "VARCHAR NOT NULL DEFAULT 'NEEDS_REVIEW'",
+            "weight": "FLOAT",
+            "contribution": "FLOAT",
         },
     }
 

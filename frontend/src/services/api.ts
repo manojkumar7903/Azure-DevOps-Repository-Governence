@@ -1,11 +1,33 @@
 import type { Assessment, Finding, Overview, Repository, Settings } from '../types/api';
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '');
+const requestTimeoutMs = 15000;
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), requestTimeoutMs);
+  try {
+    const response = await fetch(`${baseUrl}/api/v1${path}`, { ...init, signal: controller.signal });
+    const body = await response.text();
+    let payload: unknown;
+    try { payload = body ? JSON.parse(body) : undefined; } catch { throw new Error(`Invalid JSON response (${response.status})`); }
+    if (!response.ok) {
+      const detail = typeof payload === 'object' && payload !== null && 'detail' in payload
+        ? String((payload as { detail: unknown }).detail)
+        : `API request failed (${response.status})`;
+      throw new Error(detail);
+    }
+    return payload as T;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw new Error(`API request timed out after ${requestTimeoutMs / 1000}s`);
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
 
 async function get<T>(path: string): Promise<T> {
-  const response = await fetch(`${baseUrl}/api/v1${path}`);
-  if (!response.ok) throw new Error(`API request failed (${response.status})`);
-  return response.json() as Promise<T>;
+  return request<T>(path);
 }
 
 export const api = {
@@ -16,10 +38,6 @@ export const api = {
   findings: (severity?: string) => get<Finding[]>(`/findings${severity ? `?severity=${encodeURIComponent(severity)}` : ''}`),
   history: (repositoryId?: string) => get<Assessment[]>(`/history${repositoryId ? `?repository_id=${encodeURIComponent(repositoryId)}` : ''}`),
   assessments: () => get<Assessment[]>('/assessments'),
-  runAssessment: async () => {
-    const response = await fetch(`${baseUrl}/api/v1/assessments/run`, { method: 'POST' });
-    if (!response.ok) throw new Error(`Assessment refresh failed (${response.status})`);
-    return response.json() as Promise<Assessment[]>;
-  },
+  runAssessment: () => request<Assessment[]>('/assessments/run', { method: 'POST' }),
   settings: () => get<Settings>('/settings'),
 };

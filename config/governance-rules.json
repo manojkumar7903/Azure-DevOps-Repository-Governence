@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "weights": {
     "MAIN_BRANCH_EXISTS": 30,
     "BRANCH_PROTECTION": 30,
@@ -7,6 +7,8 @@
     "BUILD_VALIDATION": 20,
     "POLICY_BYPASS": 25
   },
+  "minimumReviewerCount": 1,
+  "creatorVoteCountsAllowed": false,
   "rules": [
     {
       "id": "MAIN_BRANCH_EXISTS",
