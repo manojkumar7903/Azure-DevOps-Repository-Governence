@@ -27,4 +27,4 @@ Base URL: `http://localhost:8001`
 - `GET /api/v1/findings`
 - `GET /api/v1/history`
 
-POST requests are limited to assessment execution. V1.0 has no Azure DevOps mutation endpoints.
+POST requests are limited to assessment execution. V1.1 has no Azure DevOps mutation endpoints. Integration timeout and upstream 502/503/504 failures are converted to governance HTTP 502 responses. Malformed upstream JSON is also reported as an integration unavailable condition. Governance exposes `/api/v1/health`; the Docker health probes use the root `/health` aliases consistently.

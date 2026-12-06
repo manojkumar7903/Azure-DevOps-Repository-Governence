@@ -1,6 +1,6 @@
-# Azure DevOps Repository Governance V1.0
+# Azure DevOps Repository Governance V1.1
 
-V1.0 provides read-only repository inventory and governance assessment for Azure DevOps.
+V1.1 provides read-only repository inventory and configurable governance assessment for Azure DevOps.
 
 ## Run with Docker
 
@@ -17,8 +17,8 @@ V1.0 provides read-only repository inventory and governance assessment for Azure
 
 ## API
 
-Both services expose `/api/v1/health`. Governance is read-only; no POST, PUT, PATCH, or DELETE mutation endpoints are provided.
+Both services expose `/api/v1/health` and root `/health` aliases. Governance is read-only; no POST, PUT, PATCH, or DELETE mutation endpoints are provided. Database startup failures are fatal outside explicit test mode.
 
 ## Security
 
-PAT credentials are environment-only. They are never written to SQLite or included in API responses.
+PAT credentials are environment-only. They are never written to SQLite or included in API responses. CI performs Gitleaks secret scanning and advisory dependency audits.

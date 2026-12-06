@@ -1,6 +1,6 @@
 # Architecture
 
-V1.0 uses three independent services. The frontend never calls Azure DevOps directly.
+V1.1 uses three independent services. The frontend never calls Azure DevOps directly.
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
   Integration -->|HTTPS read-only| Azure[Azure DevOps REST API]
   Governance --> SQLite[(SQLite volume)]
 
-  subgraph V1.0 Docker network
+  subgraph V1.1 Docker network
     Frontend
     Governance
     Integration
@@ -24,6 +24,15 @@ flowchart LR
 - Governance: repository synchronization, rule evaluation, scoring, and assessment history.
 - Integration: mock or live Azure DevOps data access and response normalization.
 - SQLite: local assessment and repository persistence.
+
+## Reliability and configuration
+
+- Docker Compose base configuration is in `docker-compose.yml`; local port publication and development defaults are in `docker-compose.override.yml`.
+- Mock mode is the credential-free default. Live mode is selected explicitly with `APP_MODE=azure`.
+- Governance uses `DATABASE_URL`, `INTEGRATION_BASE_URL`, and `INTEGRATION_TIMEOUT_SECONDS`.
+- Database initialization failure is fatal outside tests. Tests may use an explicit SQLite in-memory fallback.
+- Integration requests retry timeout and 502/503/504 failures, with malformed JSON or unrelated HTTP errors returned immediately.
+- Weighted scoring and rule configuration are loaded from `config/governance-rules.json`.
 
 ## Read-only constraint
 

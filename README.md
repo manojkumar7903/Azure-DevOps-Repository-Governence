@@ -1,6 +1,6 @@
 # Azure DevOps Repository Governance Dashboard
 
-V1.0 is a read-only, microservices-based dashboard for repository inventory and basic branch governance assessment.
+V1.1 is a read-only, microservices-based dashboard for repository inventory and configurable branch governance assessment.
 
 ## Features
 
@@ -84,7 +84,7 @@ npm run dev -- --host 0.0.0.0 --port 3000
 
 Set `VITE_API_BASE_URL` to the governance service URL. The frontend does not receive Azure DevOps credentials.
 
-## Tests
+## Tests and quality gates
 
 ```powershell
 cd services/azure-devops-integration-service
@@ -94,9 +94,15 @@ cd ../governance-service
 python -m pytest tests -q
 
 cd ../../frontend
+npm run lint
 npm test -- --run
 npm run build
+
+docker compose -f docker-compose.yml -f docker-compose.override.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.override.yml build
 ```
+
+GitHub Actions on pull requests and pushes to `develop`/`main` runs Ruff, both backend test suites, frontend lint/tests/build, Compose validation/build, Gitleaks secret scanning, and advisory npm/pip audits.
 
 ## API documentation
 
@@ -111,6 +117,14 @@ See [docs/security.md](docs/security.md). V1.0 is read-only and has no policy mo
 The dashboard evaluates the repository default branch. A refresh replaces current findings for each repository; assessment history remains separate. PASS results affect the score but are not displayed as actionable findings. The minimum reviewer requirement is 1, creator vote counting is not accepted, and explicit force-push or policy-bypass permissions cause a finding unless restrictions are confirmed.
 
 The Overview page provides CSV export, coverage, current findings, and repository governance totals.
+
+## Configuration and reliability
+
+- `DATABASE_URL` must initialize successfully; the app does not silently switch to an in-memory database outside tests.
+- Integration calls use bounded HTTPX timeouts and retry timeout/502/503/504 responses up to three attempts.
+- Frontend requests use a 15-second timeout and normalize HTTP status and JSON detail errors.
+- Governance scoring uses weighted enabled rules from `config/governance-rules.json`; incomplete policy evidence may produce NEEDS_REVIEW.
+- `docker-compose.yml` defines the base services and named volume; `docker-compose.override.yml` publishes local development ports and applies local defaults.
 
 ## Known limitations
 
