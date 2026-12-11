@@ -31,6 +31,21 @@ def test_projects_pagination_uses_continuation_header():
     assert calls == 2
 
 
+def test_entra_access_token_uses_bearer_authorization():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == "Bearer user-session-token"
+        return httpx.Response(200, json={"value": []})
+
+    client = AzureDevOpsClient(
+        "https://dev.azure.com/example",
+        "user-session-token",
+        1,
+        transport=httpx.MockTransport(handler),
+        auth_scheme="Bearer",
+    )
+    assert asyncio.run(client.projects()) == {"value": []}
+
+
 def test_retry_after_and_bounded_retry():
     calls = 0
 
