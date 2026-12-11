@@ -5,6 +5,8 @@ from app.governance.rules import RULES
 from app.governance.scoring import score_assessment
 from app.services.integration_client import IntegrationClient
 from app.services.workspace_store import Workspace, workspaces
+from fastapi import HTTPException
+from time import monotonic
 
 
 class AssessmentService:
@@ -33,6 +35,10 @@ class AssessmentService:
         return repository
 
     async def assess_repository(self, repository_id: str) -> dict:
+        self._consume_assessment_limit("repository")
+        return await self._assess_repository(repository_id)
+
+    async def _assess_repository(self, repository_id: str) -> dict:
         repository = await self.repository(repository_id)
         policies = await self.integration.policies(repository_id)
         normalized = [{
@@ -101,11 +107,25 @@ class AssessmentService:
         return assessment
 
     async def assess_all(self) -> list[dict]:
+        self._consume_assessment_limit("organization")
         repositories = await self.sync_repositories()
         results = []
         for repository in repositories:
-            results.append(await self.assess_repository(repository["id"]))
+            results.append(await self._assess_repository(repository["id"]))
         return results
+
+    def _consume_assessment_limit(self, scope: str) -> None:
+        now = monotonic()
+        if scope == "organization":
+            attempts = self.workspace.organization_assessments
+            maximum = 5
+        else:
+            attempts = self.workspace.repository_assessments
+            maximum = 30
+        attempts[:] = [timestamp for timestamp in attempts if timestamp > now - 60]
+        if len(attempts) >= maximum:
+            raise HTTPException(status_code=429, detail="Assessment rate limit reached. Wait before retrying.")
+        attempts.append(now)
 
     def history(self, limit: int = 100) -> list[dict]:
         return self.workspace.assessments[:limit]

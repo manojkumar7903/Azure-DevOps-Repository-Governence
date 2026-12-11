@@ -57,7 +57,11 @@ def test_logout_invalidates_ephemeral_session(monkeypatch):
     ))
     client = TestClient(app)
 
-    response = client.post("/auth/logout", cookies={auth.COOKIE_NAME: session_id})
+    response = client.post(
+        "/auth/logout",
+        cookies={auth.COOKIE_NAME: session_id},
+        headers={"Origin": settings.public_app_url},
+    )
 
     assert response.status_code == 204
     assert sessions.get(session_id) is None
@@ -74,3 +78,12 @@ def test_enforced_production_configuration():
         session_cookie_secure=True,
     )
     assert settings.entra_configured
+
+
+def test_login_rejects_invalid_org_and_unconfigured_identity_provider(monkeypatch):
+    monkeypatch.setattr(auth, "get_settings", lambda: Settings(app_mode="entra"))
+    client = TestClient(app)
+    invalid_org = client.get("/auth/login?organization=not%2Fa%2Fslug")
+    missing_registration = client.get("/auth/login?organization=example-org")
+    assert invalid_org.status_code == 400
+    assert missing_registration.status_code == 503

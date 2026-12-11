@@ -88,6 +88,9 @@ async def login(organization: str, request: Request):
         raise HTTPException(status_code=502, detail="Unable to start Microsoft sign-in")
 
     _clean_pending_flows()
+    if len(_pending_flows) >= 5000:
+        oldest_state = min(_pending_flows, key=lambda key: _pending_flows[key][2])
+        _pending_flows.pop(oldest_state, None)
     _pending_flows[flow["state"]] = (flow, organization, monotonic() + 600)
     return RedirectResponse(flow["auth_uri"], status_code=302)
 

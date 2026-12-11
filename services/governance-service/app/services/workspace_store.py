@@ -13,6 +13,8 @@ class Workspace:
     findings: dict[str, list[dict]] = field(default_factory=dict)
     next_assessment_id: int = 1
     next_finding_id: int = 1
+    organization_assessments: list[float] = field(default_factory=list)
+    repository_assessments: list[float] = field(default_factory=list)
 
 
 class EphemeralWorkspaceStore:
