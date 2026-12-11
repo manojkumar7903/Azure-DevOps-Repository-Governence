@@ -24,7 +24,7 @@ def test_projects_pagination_uses_continuation_header():
             return httpx.Response(200, json={"value": [{"id": "1", "name": "One"}] * 100}, headers={"x-ms-continuationtoken": "next-page"})
         return httpx.Response(200, json={"value": [{"id": "2", "name": "Two"}]})
 
-    client = AzureDevOpsClient("https://dev.azure.com/example", "pat", 1, transport=httpx.MockTransport(handler))
+    client = AzureDevOpsClient("https://dev.azure.com/example", "access-token", 1, transport=httpx.MockTransport(handler), auth_scheme="Bearer")
     payload = asyncio.run(client.projects())
 
     assert len(payload["value"]) == 101
@@ -79,17 +79,17 @@ def test_config_rejects_invalid_mode_url_and_timeout():
     with pytest.raises(ValidationError):
         Settings(app_mode="invalid")
     with pytest.raises(ValidationError):
-        Settings(app_mode="azure", azure_devops_org_url="http://dev.azure.com/example")
+        Settings(app_environment="production", app_mode="mock")
     with pytest.raises(ValidationError):
-        Settings(app_mode="azure", azure_devops_api_timeout_seconds=0)
+        Settings(app_mode="entra", azure_devops_api_timeout_seconds=0)
 
 
-def test_missing_azure_credentials_are_not_configured():
-    service = RepositoryService(Settings(app_mode="azure", azure_devops_org_url="", azure_devops_pat=""))
+def test_missing_user_session_is_rejected():
+    service = RepositoryService(Settings(app_mode="entra"))
     with pytest.raises(Exception) as exc:
         asyncio.run(service.projects())
-    assert exc.value.status_code == 503
-    assert exc.value.detail["code"] == "not_configured"
+    assert exc.value.status_code == 401
+    assert "Sign in" in exc.value.detail
 
 
 def test_missing_policies_normalize_to_empty_list():
@@ -103,8 +103,8 @@ def test_missing_policies_normalize_to_empty_list():
         async def policies(self, project):
             return {"value": []}
 
-    settings = Settings(app_mode="azure", azure_devops_org_url="https://dev.azure.com/example", azure_devops_pat="pat")
-    service = RepositoryService(settings)
+    settings = Settings(app_mode="entra")
+    service = RepositoryService(settings, "fake-access-token", "example")
     service.client = EmptyPolicyClient()
     assert asyncio.run(service.policies("repo-1")) == []
 
@@ -117,8 +117,8 @@ def test_invalid_repository_returns_404():
         async def repositories(self, project):
             return {"value": []}
 
-    settings = Settings(app_mode="azure", azure_devops_org_url="https://dev.azure.com/example", azure_devops_pat="pat")
-    service = RepositoryService(settings)
+    settings = Settings(app_mode="entra")
+    service = RepositoryService(settings, "fake-access-token", "example")
     service.client = RepositoryClient()
 
     with pytest.raises(Exception) as exc:
