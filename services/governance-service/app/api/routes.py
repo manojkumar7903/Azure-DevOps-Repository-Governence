@@ -9,6 +9,12 @@ from app.services.workspace_store import workspaces
 router = APIRouter(prefix="/api/v1")
 
 
+def require_same_origin(request: Request, settings: Settings) -> None:
+    origin = request.headers.get("origin", "").rstrip("/")
+    if not origin or origin != settings.public_app_url.rstrip("/"):
+        raise HTTPException(status_code=403, detail="Request origin is not allowed")
+
+
 def get_integration(request: Request, settings: Settings = Depends(get_settings)) -> IntegrationClient:
     session_id = request.cookies.get("ado_session")
     return IntegrationClient(settings.integration_base_url, settings.integration_timeout_seconds, session_id)
@@ -34,7 +40,7 @@ def get_assessment_service(
 
 @router.get("/health", response_model=Health)
 async def health():
-    return Health(status="healthy", database="disabled")
+    return Health(status="healthy", storage="ephemeral")
 
 
 @router.get("/repositories", response_model=list[RepositoryRead])
@@ -73,7 +79,12 @@ async def assessments(limit: int = Query(default=100, ge=1, le=100), service: As
 
 
 @router.post("/assessments/run", response_model=list[AssessmentRead])
-async def run_assessments(service: AssessmentService = Depends(get_assessment_service)):
+async def run_assessments(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    service: AssessmentService = Depends(get_assessment_service),
+):
+    require_same_origin(request, settings)
     try:
         return await service.assess_all()
     except Exception as exc:
@@ -134,5 +145,11 @@ async def settings(
 
 
 @router.post("/session/clear", status_code=204)
-async def clear_session(session: dict = Depends(require_session), service: AssessmentService = Depends(get_assessment_service)):
+async def clear_session(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    session: dict = Depends(require_session),
+    service: AssessmentService = Depends(get_assessment_service),
+):
+    require_same_origin(request, settings)
     workspaces.delete(service.session_id)

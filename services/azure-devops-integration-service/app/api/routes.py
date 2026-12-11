@@ -1,4 +1,4 @@
-from app.api.auth import router as auth_router, session_for_request
+from app.api.auth import session_for_request
 from app.core.config import Settings, get_settings
 from app.schemas.models import Health, Policy, Project, Repository
 from app.services.repository_service import RepositoryService

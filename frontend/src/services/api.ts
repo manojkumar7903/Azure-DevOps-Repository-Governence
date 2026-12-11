@@ -12,6 +12,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let payload: unknown;
     try { payload = body ? JSON.parse(body) : undefined; } catch { throw new Error(`Invalid JSON response (${response.status})`); }
     if (!response.ok) {
+      if (response.status === 401) window.dispatchEvent(new Event('ado:auth-expired'));
       const detail = typeof payload === 'object' && payload !== null && 'detail' in payload
         ? String((payload as { detail: unknown }).detail)
         : `API request failed (${response.status})`;

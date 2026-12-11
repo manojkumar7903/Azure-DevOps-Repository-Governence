@@ -30,6 +30,7 @@ services:
       INTEGRATION_BASE_URL: http://integration:8002
       INTEGRATION_TIMEOUT_SECONDS: 10
       WORKSPACE_TTL_SECONDS: ${SESSION_TTL_SECONDS:-2700}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     depends_on:
       integration:

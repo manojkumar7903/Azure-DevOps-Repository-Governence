@@ -68,4 +68,4 @@ class AssessmentRead(BaseModel):
 
 class Health(BaseModel):
     status: str
-    database: str
+    storage: str

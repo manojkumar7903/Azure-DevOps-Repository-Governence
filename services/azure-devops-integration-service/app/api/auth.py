@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict, deque
 from time import monotonic
 
 import msal
@@ -13,6 +14,7 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 COOKIE_NAME = "ado_session"
 _ORGANIZATION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$")
 _pending_flows: dict[str, tuple[dict, str, float]] = {}
+_login_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client() -> msal.ConfidentialClientApplication:
@@ -46,8 +48,29 @@ def _clean_pending_flows() -> None:
             _pending_flows.pop(state, None)
 
 
+def _check_login_rate_limit(request: Request) -> None:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    source_ip = forwarded.split(",")[-1].strip() if forwarded else (request.client.host if request.client else "unknown")
+    attempts = _login_attempts[source_ip]
+    now = monotonic()
+    while attempts and attempts[0] <= now - 60:
+        attempts.popleft()
+    if len(attempts) >= 10:
+        raise HTTPException(status_code=429, detail="Too many sign-in attempts. Wait one minute and retry.")
+    attempts.append(now)
+
+
+def _check_same_origin(request: Request) -> None:
+    settings = get_settings()
+    origin = request.headers.get("origin", "").rstrip("/")
+    expected = settings.public_app_url.rstrip("/")
+    if not origin or origin != expected:
+        raise HTTPException(status_code=403, detail="Request origin is not allowed")
+
+
 @router.get("/login")
-async def login(organization: str):
+async def login(organization: str, request: Request):
+    _check_login_rate_limit(request)
     if not _ORGANIZATION_PATTERN.fullmatch(organization):
         raise HTTPException(status_code=400, detail="Enter a valid Azure DevOps organization name")
 
@@ -129,6 +152,7 @@ async def session_status(request: Request):
 
 @router.post("/logout")
 async def logout(request: Request):
+    _check_same_origin(request)
     sessions.delete(request.cookies.get(COOKIE_NAME))
     response = Response(status_code=204)
     response.delete_cookie(COOKIE_NAME, path="/", httponly=True, secure=get_settings().session_cookie_secure, samesite="lax")

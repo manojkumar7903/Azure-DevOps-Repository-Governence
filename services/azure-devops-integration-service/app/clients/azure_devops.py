@@ -14,12 +14,11 @@ from app.core.exceptions import (
 
 
 class AzureDevOpsClient:
-    def __init__(self, org_url: str, token: str, timeout: float, max_retries: int = 3, transport=None, auth_scheme: str = "Basic"):
+    def __init__(self, org_url: str, access_token: str, timeout: float, max_retries: int = 3, transport=None):
         self.org_url = org_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
-        self.auth = ("", token) if token and auth_scheme == "Basic" else None
-        self.headers = {"Authorization": f"{auth_scheme} {token}"} if token and auth_scheme != "Basic" else {}
+        self.headers = {"Authorization": f"Bearer {access_token}"}
         self.transport = transport
 
     @staticmethod
@@ -53,7 +52,7 @@ class AzureDevOpsClient:
         request_params = dict(params or {})
         request_params.setdefault("api-version", AZURE_DEVOPS_REST_API_VERSION)
 
-        async with httpx.AsyncClient(timeout=self.timeout, auth=self.auth, headers=self.headers, transport=self.transport) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, headers=self.headers, transport=self.transport) as client:
             for attempt in range(self.max_retries + 1):
                 try:
                     response = await client.get(url, params=request_params)

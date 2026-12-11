@@ -44,6 +44,12 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const handleExpired = () => setSession({ authenticated: false, sign_in_available: true });
+    window.addEventListener('ado:auth-expired', handleExpired);
+    return () => window.removeEventListener('ado:auth-expired', handleExpired);
+  }, []);
+
   if (!session) return <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><CircularProgress/></Box>;
   if (!session.authenticated) return <ConnectPage signInAvailable={session.sign_in_available} error={authError}/>;
 

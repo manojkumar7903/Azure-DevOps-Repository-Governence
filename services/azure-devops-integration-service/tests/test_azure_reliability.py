@@ -24,7 +24,7 @@ def test_projects_pagination_uses_continuation_header():
             return httpx.Response(200, json={"value": [{"id": "1", "name": "One"}] * 100}, headers={"x-ms-continuationtoken": "next-page"})
         return httpx.Response(200, json={"value": [{"id": "2", "name": "Two"}]})
 
-    client = AzureDevOpsClient("https://dev.azure.com/example", "access-token", 1, transport=httpx.MockTransport(handler), auth_scheme="Bearer")
+    client = AzureDevOpsClient("https://dev.azure.com/example", "access-token", 1, transport=httpx.MockTransport(handler))
     payload = asyncio.run(client.projects())
 
     assert len(payload["value"]) == 101
@@ -41,7 +41,6 @@ def test_entra_access_token_uses_bearer_authorization():
         "user-session-token",
         1,
         transport=httpx.MockTransport(handler),
-        auth_scheme="Bearer",
     )
     assert asyncio.run(client.projects()) == {"value": []}
 

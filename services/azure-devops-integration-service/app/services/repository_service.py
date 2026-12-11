@@ -6,7 +6,6 @@ from app.clients.azure_devops import AzureDevOpsClient
 from app.core.config import Settings
 from app.core.exceptions import (
     AzureAuthenticationError,
-    AzureConfigurationError,
     AzureForbiddenError,
     AzureIntegrationError,
     AzureNotFoundError,
@@ -28,7 +27,6 @@ class RepositoryService:
                 f"https://dev.azure.com/{organization}",
                 access_token,
                 settings.azure_devops_api_timeout_seconds,
-                auth_scheme="Bearer",
             )
 
     def _load_sample(self, filename: str) -> list:
@@ -90,8 +88,6 @@ class RepositoryService:
             await self.client.projects()
             return {"configured": True, "status": "connected", "mode": "entra"}
         except AzureIntegrationError as exc:
-            if isinstance(exc, AzureConfigurationError):
-                return {"configured": False, "status": "invalid", "mode": "entra", "detail": "not_configured"}
             if isinstance(exc, (AzureAuthenticationError, AzureForbiddenError, AzureNotFoundError)):
                 return {"configured": True, "status": "invalid", "mode": "entra"}
             raise integration_http_error(exc) from exc
