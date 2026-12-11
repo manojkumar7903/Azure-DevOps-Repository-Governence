@@ -69,7 +69,7 @@ SESSION_TTL_SECONDS=2700
 AZURE_DEVOPS_API_TIMEOUT_SECONDS=10
 ```
 
-Run the standard deployment Compose file without the development override:
+Run the standard deployment Compose file without the development override (plain `docker compose` auto-loads the development override and publishes backend debug ports):
 
 ```powershell
 docker compose -f docker-compose.yml up --build
@@ -82,6 +82,8 @@ A free subdomain is commonly supplied by hosting platforms, but free plans may s
 ## Security
 
 See [docs/security.md](docs/security.md). Entra tokens stay server-side in short-lived memory. The app stores no PAT and no repository or assessment database. Do not deploy mock mode publicly.
+
+See [docs/public-app-readiness.md](docs/public-app-readiness.md) for required app registration and production launch checks. Public OAuth has not been live-tested because it requires the operator's Entra registration, secret, domain, and tenant consent.
 
 ## Governance and scoring
 
