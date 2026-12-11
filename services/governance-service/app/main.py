@@ -1,6 +1,6 @@
 from app.api.routes import router
-from app.governance.config import load_governance_config
 from app.core.config import get_settings
+from app.governance.config import load_governance_config
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

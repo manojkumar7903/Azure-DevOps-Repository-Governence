@@ -1,12 +1,11 @@
 from time import monotonic
 
-from fastapi.testclient import TestClient
-
 import app.api.auth as auth
 import app.api.routes as routes
 from app.core.config import Settings
 from app.main import app
 from app.services.auth_sessions import UserSession, sessions
+from fastapi.testclient import TestClient
 
 
 def test_organization_data_requires_an_authenticated_session():
@@ -87,3 +86,40 @@ def test_login_rejects_invalid_org_and_unconfigured_identity_provider(monkeypatc
     missing_registration = client.get("/auth/login?organization=example-org")
     assert invalid_org.status_code == 400
     assert missing_registration.status_code == 503
+
+
+def test_authorization_callback_sets_only_http_only_session_cookie(monkeypatch):
+    settings = Settings(
+        app_mode="entra",
+        entra_client_id="client-id",
+        entra_client_secret="server-only-secret",
+        entra_redirect_uri="http://localhost:3000/auth/callback",
+        public_app_url="http://localhost:3000",
+    )
+
+    class FakeMsalClient:
+        def initiate_auth_code_flow(self, **kwargs):
+            return {"auth_uri": "https://login.microsoftonline.com/authorize", "state": "known-state"}
+
+        def acquire_token_by_auth_code_flow(self, flow, form):
+            assert flow["state"] == form["state"] == "known-state"
+            return {
+                "access_token": "secret-access-token",
+                "expires_in": 1800,
+                "id_token_claims": {"name": "Org User", "preferred_username": "user@example.org", "tid": "tenant-id"},
+            }
+
+    monkeypatch.setattr(auth, "get_settings", lambda: settings)
+    monkeypatch.setattr(auth, "_client", lambda: FakeMsalClient())
+    client = TestClient(app, follow_redirects=False)
+
+    login_response = client.get("/auth/login?organization=example-org")
+    callback_response = client.post("/auth/callback", data={"state": "known-state", "code": "one-time-code"})
+
+    assert login_response.status_code == 302
+    assert callback_response.status_code == 303
+    assert callback_response.headers["location"] == "http://localhost:3000/overview"
+    cookie = callback_response.headers["set-cookie"]
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "secret-access-token" not in cookie

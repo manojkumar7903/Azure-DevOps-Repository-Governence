@@ -3,12 +3,11 @@ from collections import defaultdict, deque
 from time import monotonic
 
 import msal
+from app.core.config import get_settings
+from app.services.auth_sessions import UserSession, sessions
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
-
-from app.core.config import get_settings
-from app.services.auth_sessions import UserSession, sessions
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 COOKIE_NAME = "ado_session"

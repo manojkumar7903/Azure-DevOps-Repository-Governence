@@ -1,5 +1,5 @@
-from app.api.routes import router
 from app.api.auth import router as auth_router
+from app.api.routes import router
 from app.core.config import get_settings
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware

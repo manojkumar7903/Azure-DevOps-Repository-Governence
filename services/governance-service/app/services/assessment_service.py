@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
+from time import monotonic
 
 from app.governance.config import get_governance_config
 from app.governance.rules import RULES
 from app.governance.scoring import score_assessment
 from app.services.integration_client import IntegrationClient
-from app.services.workspace_store import Workspace, workspaces
+from app.services.workspace_store import workspaces
 from fastapi import HTTPException
-from time import monotonic
 
 
 class AssessmentService:

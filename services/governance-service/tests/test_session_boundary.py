@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 from app.api.routes import get_integration
 from app.main import app
+from fastapi.testclient import TestClient
 
 
 class ExpiredSessionIntegration:

@@ -2,16 +2,19 @@
 
 ## Executed locally
 
-- Governance test suite: 20 tests expected after public session-boundary test; run result is recorded in the implementation handoff only after final verification.
-- Integration tests cover mock operation, Azure REST pagination/retries, Entra bearer authorization header, missing session rejection, token non-disclosure, logout invalidation, and production configuration validation.
-- Frontend tests cover auth-gated demo/dashboard and organization connect form, plus the existing inventory/findings/loading/empty/CSV behaviors.
-- Frontend production build and type-check are run locally.
-- Base and development Docker Compose configuration parsing is checked separately.
+- Governance tests: 20 passed, including session separation, expiry, history snapshots, and unauthenticated route rejection.
+- Integration tests: 21 passed, including mock operation, Azure REST pagination/retries, bearer auth header, mocked OAuth callback, missing session rejection, token non-disclosure, logout invalidation, and production configuration validation.
+- Frontend tests: 7 passed, including demo/session gating and the organization connect screen, plus existing inventory/findings/loading/empty/CSV tests.
+- Frontend type-check/lint: passed (`npm run lint`).
+- Frontend production build: passed (`npm run build`).
+- Backend Ruff lint: passed.
+- Full npm audit: 0 vulnerabilities.
+- Base and development Docker Compose configuration parsing: passed.
 
 ## Not verified here
 
 - A live Microsoft Entra sign-in and Azure DevOps tenant scan. This requires an operator-owned multi-tenant Entra registration, its server-only secret, exact HTTPS callback/domain, delegated permissions, and tenant consent.
-- Docker image execution if Docker Desktop's Linux engine is unavailable in the environment.
+- Docker image execution was not verified because the Docker Desktop Linux engine is unavailable in this environment.
 - Provider-specific free-tier networking, custom domain, TLS, sleep/restart behavior, abuse controls, and secret management.
 
 ## Production guardrails
