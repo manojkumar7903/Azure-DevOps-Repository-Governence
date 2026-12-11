@@ -4,6 +4,7 @@ from app.core.config import Settings, get_settings
 from app.schemas.models import AssessmentRead, Health, RepositoryRead
 from app.services.assessment_service import AssessmentService
 from app.services.integration_client import IntegrationClient
+from app.services.workspace_store import workspaces
 
 router = APIRouter(prefix="/api/v1")
 
@@ -130,3 +131,8 @@ async def settings(
         "database_configured": False,
         "integration_timeout_seconds": app_settings.integration_timeout_seconds,
     }
+
+
+@router.post("/session/clear", status_code=204)
+async def clear_session(session: dict = Depends(require_session), service: AssessmentService = Depends(get_assessment_service)):
+    workspaces.delete(service.session_id)

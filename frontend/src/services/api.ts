@@ -40,6 +40,10 @@ export const api = {
     const response = await fetch(`${baseUrl}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
     if (!response.ok) throw new Error('Unable to sign out');
   },
+  clearSession: async () => {
+    const response = await fetch(`${baseUrl}/api/v1/session/clear`, { method: 'POST', credentials: 'same-origin' });
+    if (!response.ok) throw new Error('Unable to clear session data');
+  },
   overview: () => get<Overview>('/overview'),
   repositories: () => get<Repository[]>('/repositories'),
   repository: (id: string) => get<Repository>(`/repositories/${encodeURIComponent(id)}`),

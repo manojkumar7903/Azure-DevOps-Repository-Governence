@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from time import monotonic
 
+from app.core.config import get_settings
+
 
 @dataclass
 class Workspace:
@@ -42,4 +44,4 @@ class EphemeralWorkspaceStore:
             self._workspaces.pop(key, None)
 
 
-workspaces = EphemeralWorkspaceStore()
+workspaces = EphemeralWorkspaceStore(ttl_seconds=get_settings().workspace_ttl_seconds)

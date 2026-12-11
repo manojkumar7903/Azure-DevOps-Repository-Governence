@@ -48,6 +48,7 @@ export default function App() {
   if (!session.authenticated) return <ConnectPage signInAvailable={session.sign_in_available} error={authError}/>;
 
   const signOut = async () => {
+    try { await api.clearSession(); } catch { /* Expiring memory remains inaccessible after cookie deletion. */ }
     try { await api.logout(); } finally { window.location.assign('/'); }
   };
 
