@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from app.clients.azure_devops import AzureDevOpsClient
@@ -12,27 +13,33 @@ from app.core.exceptions import (
     integration_http_error,
 )
 from app.schemas.models import Policy, Project, Repository
+from fastapi import HTTPException
 
 
 class RepositoryService:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, access_token: str | None = None, organization: str | None = None):
         self.settings = settings
         self.sample_dir = Path("/app/sample-data") if Path("/app/sample-data").exists() else Path(__file__).resolve().parents[4] / "sample-data"
         self.client = None
-        if settings.app_mode.lower() == "azure":
-            if not settings.azure_devops_org_url or not settings.azure_devops_pat:
-                return
-            self.client = AzureDevOpsClient(settings.azure_devops_org_url, settings.azure_devops_pat, settings.azure_devops_api_timeout_seconds)
+        if settings.app_mode.lower() == "entra" and access_token and organization:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", organization):
+                raise HTTPException(status_code=400, detail="Invalid Azure DevOps organization")
+            self.client = AzureDevOpsClient(
+                f"https://dev.azure.com/{organization}",
+                access_token,
+                settings.azure_devops_api_timeout_seconds,
+                auth_scheme="Bearer",
+            )
 
     def _load_sample(self, filename: str) -> list:
         with (self.sample_dir / filename).open("r", encoding="utf-8") as handle:
             return json.load(handle)
 
     def _ensure_configured(self) -> None:
-        if self.settings.app_mode.lower() != "azure":
+        if self.settings.app_mode.lower() == "mock":
             return
-        if not self.settings.azure_devops_org_url or not self.settings.azure_devops_pat:
-            raise AzureConfigurationError("AZURE_DEVOPS_ORG_URL and AZURE_DEVOPS_PAT are required in Azure mode")
+        if self.client is None:
+            raise HTTPException(status_code=401, detail="Sign in to Azure DevOps before requesting organization data")
 
     async def projects(self) -> list[Project]:
         if self.settings.app_mode.lower() == "mock":
@@ -52,11 +59,6 @@ class RepositoryService:
             self._ensure_configured()
             projects_payload = await self.client.projects()
             projects = projects_payload.get("value", [])
-            if self.settings.azure_devops_project:
-                projects = [project for project in projects if project.get("name") == self.settings.azure_devops_project or str(project.get("id")) == self.settings.azure_devops_project]
-                if not projects:
-                    raise AzureNotFoundError("Configured Azure DevOps project was not found")
-
             result = []
             seen_ids = set()
             for project in projects:
@@ -82,16 +84,16 @@ class RepositoryService:
 
     async def connection_status(self) -> dict:
         if self.settings.app_mode.lower() == "mock":
-            return {"configured": False, "status": "configured", "mode": "mock"}
+            return {"configured": True, "status": "demo", "mode": "mock"}
         try:
             self._ensure_configured()
             await self.client.projects()
-            return {"configured": True, "status": "connected", "mode": "azure"}
+            return {"configured": True, "status": "connected", "mode": "entra"}
         except AzureIntegrationError as exc:
             if isinstance(exc, AzureConfigurationError):
-                return {"configured": False, "status": "invalid", "mode": "azure", "detail": "not_configured"}
+                return {"configured": False, "status": "invalid", "mode": "entra", "detail": "not_configured"}
             if isinstance(exc, (AzureAuthenticationError, AzureForbiddenError, AzureNotFoundError)):
-                return {"configured": True, "status": "invalid", "mode": "azure"}
+                return {"configured": True, "status": "invalid", "mode": "entra"}
             raise integration_http_error(exc) from exc
 
     async def policies(self, repository_id: str | None = None) -> list[Policy]:
@@ -109,11 +111,6 @@ class RepositoryService:
 
             projects_payload = await self.client.projects()
             projects = projects_payload.get("value", [])
-            if self.settings.azure_devops_project:
-                projects = [project for project in projects if project.get("name") == self.settings.azure_devops_project or str(project.get("id")) == self.settings.azure_devops_project]
-                if not projects:
-                    raise AzureNotFoundError("Configured Azure DevOps project was not found")
-
             result = []
             for project in projects:
                 project_key = str(project.get("id") or project.get("name"))

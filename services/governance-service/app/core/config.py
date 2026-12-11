@@ -5,9 +5,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "Repository Governance Service"
-    database_url: str = "sqlite:////data/governance.db"
     integration_base_url: str = "http://integration:8002"
     integration_timeout_seconds: float = 10.0
+    workspace_ttl_seconds: int = 2700
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")

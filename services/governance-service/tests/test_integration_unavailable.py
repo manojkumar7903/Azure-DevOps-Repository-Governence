@@ -30,5 +30,5 @@ def test_integration_unavailable_returns_502(exception):
     response = client.get("/api/v1/repositories")
 
     assert response.status_code == 502
-    assert response.json()["detail"] == "Integration service unavailable"
+    assert response.json()["detail"] == "Unable to retrieve accessible repositories"
     app.dependency_overrides.clear()

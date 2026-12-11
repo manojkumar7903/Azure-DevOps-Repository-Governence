@@ -1,39 +1,44 @@
 # Architecture
 
-V1.1 uses three independent services. The frontend never calls Azure DevOps directly.
+The public application preserves three services while using Microsoft Entra delegated sign-in and no persistent repository database.
 
 ```mermaid
 flowchart LR
-  User[Browser] --> Frontend[React / Vite / Port 3000]
-  Frontend -->|REST JSON| Governance[Governance FastAPI / Port 8001]
-  Governance -->|REST JSON| Integration[Azure DevOps Integration / Port 8002]
-  Integration -->|HTTPS read-only| Azure[Azure DevOps REST API]
-  Governance --> SQLite[(SQLite volume)]
+  Browser[Browser]
+  Web[Frontend Nginx / React]
+  Gov[Governance FastAPI]
+  Int[Integration FastAPI]
+  Entra[Microsoft Entra ID]
+  ADO[Azure DevOps Services]
+  Mem1[(Integration memory: OAuth sessions)]
+  Mem2[(Governance memory: per-session workspace)]
 
-  subgraph V1.1 Docker network
-    Frontend
-    Governance
-    Integration
-    SQLite
-  end
+  Browser -->|same-origin /auth| Web
+  Browser -->|same-origin /api/v1| Web
+  Web -->|/auth proxy| Int
+  Web -->|/api/v1 proxy| Gov
+  Int -->|Authorization Code + PKCE/state| Entra
+  Int -->|Bearer token, read-only calls| ADO
+  Int --> Mem1
+  Gov -->|session cookie forwarded internally| Int
+  Gov --> Mem2
 ```
 
-## Runtime boundaries
+## Request lifecycle
 
-- Frontend: presentation and API calls only.
-- Governance: repository synchronization, rule evaluation, scoring, and assessment history.
-- Integration: mock or live Azure DevOps data access and response normalization.
-- SQLite: local assessment and repository persistence.
+1. The user enters an Azure DevOps organization name on the connect page.
+2. The browser redirects to Microsoft Entra ID using the `organizations` authority and the app's delegated Azure DevOps permissions.
+3. Integration exchanges the authorization code server-side. The access token is kept in an expiring in-memory session; the browser receives only an opaque HttpOnly cookie.
+4. Frontend API requests use same-origin paths. Nginx proxies `/api/v1` to Governance and `/auth` to Integration.
+5. Governance validates the session through Integration, then forwards the opaque cookie internally for user-scoped read-only requests.
+6. Repository inventory, findings, and history remain in an expiring, session-keyed memory workspace. Nothing is written to SQLite or another persistent data store.
 
-## Reliability and configuration
+## Deployment modes
 
-- Docker Compose base configuration is in `docker-compose.yml`; local port publication and development defaults are in `docker-compose.override.yml`.
-- Mock mode is the credential-free default. Live mode is selected explicitly with `APP_MODE=azure`.
-- Governance uses `DATABASE_URL`, `INTEGRATION_BASE_URL`, and `INTEGRATION_TIMEOUT_SECONDS`.
-- Database initialization failure is fatal outside tests. Tests may use an explicit SQLite in-memory fallback.
-- Integration requests retry timeout and 502/503/504 failures, with malformed JSON or unrelated HTTP errors returned immediately.
-- Weighted scoring and rule configuration are loaded from `config/governance-rules.json`.
+- Local development defaults to explicit mock data with `APP_MODE=mock`.
+- Public deployment requires `APP_MODE=entra`, a multi-tenant Entra web app registration, HTTPS callback URL, Secure session cookies, and `APP_ENVIRONMENT=production`.
+- Base Compose publishes only port 3000. The development override publishes 8001 and 8002 for local debugging.
 
-## Read-only constraint
+## Operational trade-offs
 
-All HTTP mutation methods are excluded from CORS and no policy or repository modification endpoints exist. Azure DevOps credentials remain in the integration service environment and are never returned to the frontend.
+The app intentionally does not persist repository details or assessment history. Service restarts, session expiry, or scaling to a different process clear the user's workspace and require a new sign-in and scan. Run one Integration and one Governance process/replica per deployment. Multi-replica scaling requires an encrypted, expiring distributed session/cache service; it must not move bearer tokens into browser storage.

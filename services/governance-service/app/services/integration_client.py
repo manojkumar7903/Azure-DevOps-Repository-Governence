@@ -4,9 +4,20 @@ import httpx
 
 
 class IntegrationClient:
-    def __init__(self, base_url: str, timeout: float):
+    def __init__(self, base_url: str, timeout: float, session_id: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.session_id = session_id
+
+    @property
+    def session_headers(self) -> dict[str, str]:
+        return {"Cookie": f"ado_session={self.session_id}"} if self.session_id else {}
+
+    async def session_status(self) -> dict:
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.get(f"{self.base_url}/auth/session", headers=self.session_headers)
+            response.raise_for_status()
+            return response.json()
 
     async def get_json(self, path: str) -> list | dict:
         url = f"{self.base_url}/api/v1/{path.lstrip('/')}"
@@ -14,7 +25,7 @@ class IntegrationClient:
         for attempt in range(3):
             try:
                 async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    response = await client.get(url)
+                    response = await client.get(url, headers=self.session_headers)
                     response.raise_for_status()
                     return response.json()
             except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:

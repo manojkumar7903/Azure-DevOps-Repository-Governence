@@ -1,23 +1,37 @@
 # Security
 
-## Credentials
+## Identity and authorization
 
-The integration service is the only component that receives an Azure DevOps PAT. Never place a PAT in the frontend, database, logs, or API responses. PATs should use the narrowest practical read-only scopes, be rotated regularly, and be supplied through environment variables or a secret manager.
+The public app uses Microsoft Entra delegated OAuth for Azure DevOps Services. It does not collect PATs. Users authenticate with organizational work/school accounts and consent to the read-only Azure DevOps permissions configured on the multi-tenant app registration. Azure DevOps access remains limited by that user's organization memberships and permissions.
 
-## V1.1 controls
+The `organizations` Entra authority does not support consumer Microsoft accounts (MSA) for the Azure DevOps resource. The app is for organizational Entra accounts. Azure DevOps Server/on-premises is not supported by this OAuth flow.
 
-- Mock mode requires no credentials.
-- Azure mode uses HTTPS and verifies TLS certificates.
-- HTTPX uses a bounded request timeout.
-- CORS allows only configured origins.
-- SQLite stores repositories and assessment data, not credentials. Database initialization failures stop startup rather than silently switching to memory outside tests.
-- Docker containers run with non-root users where practical.
-- The governance and integration API surfaces provide no policy or repository mutation operations.
-- Internal service ports should not be published externally in production deployments.
-- Governance retries bounded integration failures three times; retry failures become HTTP 502 responses.
-- CI uses Gitleaks secret scanning and excludes Azure credentials from workflow configuration.
-- npm/pip audit findings are advisory in CI and do not contain credentials or Azure scan results.
+## Token and session handling
 
-## Authentication evolution
+- Authorization code exchange is server-side in Integration Service.
+- Access tokens exist only in Integration Service process memory for the session TTL.
+- The browser receives an opaque `HttpOnly`, `SameSite=Lax` cookie; OAuth tokens are never returned to JavaScript or stored in local/session storage.
+- Production requires Secure cookies and HTTPS for the app and redirect URI.
+- Session and governance workspace data expire in memory. Restarting a service ends sessions and clears workspace history.
+- Do not enable request-body/header logging for auth callbacks, cookies, or authorization headers.
+- Public deployment must configure an Entra app registration and keep its client secret in the hosting provider's secret manager. It is not committed to `.env.example` or frontend build variables.
 
-The integration credential boundary is modular. Microsoft Entra ID OAuth/OIDC or workload identity federation can be introduced later without exposing identity secrets to the frontend.
+## Tenant and data privacy
+
+- Organization input is validated as a slug and used only to construct `https://dev.azure.com/{organization}`; arbitrary URLs are rejected.
+- Governance validates each request session with Integration Service and keys workspace data by the opaque session ID.
+- Repositories, findings, and history are never persisted to a database. Workspace memory is bounded and expires.
+- Only one instance/replica of each backend should be used with the in-memory session design. Horizontal scaling requires a shared, encrypted, expiring session/cache layer with strict tenant scoping; do not solve this by putting tokens in browser storage.
+- Users should sign out on shared devices. Revoking the app's delegated grant in Entra removes the app's Azure DevOps access.
+
+## Network and service controls
+
+- Frontend uses same-origin `/auth` and `/api/v1` routes; it never calls Azure DevOps.
+- Production Compose exposes only the frontend. Governance and Integration remain on the internal Docker network.
+- Backend Azure requests use HTTPS certificate verification and bounded timeouts/retries.
+- Containers run as non-root where practical.
+- No repository, branch, policy, permission, or pull-request mutation operation is implemented.
+
+## Hosting caveats
+
+A free hosting tier is appropriate for a demo, not necessarily a trustworthy public service. Confirm the provider supports HTTPS, secure server-side secrets, private service networking, persistent process availability, and appropriate abuse/rate controls. Free-tier sleep/restarts will expire in-memory sessions and erase current workspace/history.

@@ -1,168 +1,132 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
 from app.core.config import Settings, get_settings
-from app.database.database import get_db
-from app.models.models import Assessment, Finding, Repository
 from app.schemas.models import AssessmentRead, Health, RepositoryRead
 from app.services.assessment_service import AssessmentService
 from app.services.integration_client import IntegrationClient
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func
-from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/v1")
 
 
-def get_integration(settings: Settings = Depends(get_settings)) -> IntegrationClient:
-    return IntegrationClient(settings.integration_base_url, settings.integration_timeout_seconds)
+def get_integration(request: Request, settings: Settings = Depends(get_settings)) -> IntegrationClient:
+    session_id = request.cookies.get("ado_session")
+    return IntegrationClient(settings.integration_base_url, settings.integration_timeout_seconds, session_id)
 
 
-def get_assessment_service(db: Session = Depends(get_db), integration: IntegrationClient = Depends(get_integration)) -> AssessmentService:
-    return AssessmentService(db, integration)
+async def require_session(integration: IntegrationClient = Depends(get_integration)) -> dict:
+    try:
+        session = await integration.session_status()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Authentication service is unavailable") from exc
+    if not session.get("authenticated"):
+        raise HTTPException(status_code=401, detail="Sign in to your Azure DevOps organization")
+    return session
+
+
+def get_assessment_service(
+    integration: IntegrationClient = Depends(get_integration),
+    session: dict = Depends(require_session),
+) -> AssessmentService:
+    session_id = integration.session_id or "local-mock-session"
+    return AssessmentService(integration, session_id)
 
 
 @router.get("/health", response_model=Health)
-async def health(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
-    db.execute(__import__("sqlalchemy").text("SELECT 1"))
-    database = "sqlite" if settings.database_url.startswith("sqlite") else "configured"
-    return Health(status="healthy", database=database)
+async def health():
+    return Health(status="healthy", database="disabled")
 
 
 @router.get("/repositories", response_model=list[RepositoryRead])
-async def repositories(db: Session = Depends(get_db), service: AssessmentService = Depends(get_assessment_service)):
+async def repositories(service: AssessmentService = Depends(get_assessment_service)):
     try:
         return await service.sync_repositories()
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Integration service unavailable") from exc
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(status_code=502, detail="Unable to retrieve accessible repositories") from exc
 
 
 @router.get("/repositories/{repository_id}", response_model=RepositoryRead)
-async def repository(repository_id: str, db: Session = Depends(get_db)):
-    item = db.get(Repository, repository_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
-    return item
+async def repository(repository_id: str, service: AssessmentService = Depends(get_assessment_service)):
+    try:
+        return await service.repository(repository_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Repository not found in your connected organization") from exc
 
 
 @router.get("/repositories/{repository_id}/assessment", response_model=AssessmentRead)
-async def repository_assessment(repository_id: str, service: AssessmentService = Depends(get_assessment_service), db: Session = Depends(get_db)):
-    if db.get(Repository, repository_id) is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+async def repository_assessment(repository_id: str, service: AssessmentService = Depends(get_assessment_service)):
     try:
         return await service.assess_repository(repository_id)
     except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Repository not found in your connected organization") from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Integration service unavailable") from exc
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(status_code=502, detail="Unable to assess repository policies") from exc
 
 
 @router.get("/assessments", response_model=list[AssessmentRead])
-async def assessments(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db)):
-    return db.query(Assessment).order_by(Assessment.assessed_at.desc()).limit(limit).all()
+async def assessments(limit: int = Query(default=100, ge=1, le=100), service: AssessmentService = Depends(get_assessment_service)):
+    return service.history(limit)
 
 
-@router.post("/assessments/run")
+@router.post("/assessments/run", response_model=list[AssessmentRead])
 async def run_assessments(service: AssessmentService = Depends(get_assessment_service)):
     try:
         return await service.assess_all()
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Integration service unavailable") from exc
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(status_code=502, detail="Unable to assess the connected organization") from exc
 
 
 @router.get("/assessments/{assessment_id}", response_model=AssessmentRead)
-async def assessment(assessment_id: int, db: Session = Depends(get_db)):
-    item = db.get(Assessment, assessment_id)
+async def assessment(assessment_id: int, service: AssessmentService = Depends(get_assessment_service)):
+    item = next((record for record in service.history(100) if record["id"] == assessment_id), None)
     if item is None:
-        raise HTTPException(status_code=404, detail="Assessment not found")
+        raise HTTPException(status_code=404, detail="Assessment is no longer available in this session")
     return item
 
 
-@router.post("/assessments", include_in_schema=False)
-async def prohibited_post():
-    raise HTTPException(status_code=405, detail="V1.0 is read-only")
-
-
 @router.get("/findings", response_model=list)
-async def findings(db: Session = Depends(get_db), severity: str | None = None):
-    latest_assessment_ids = (
-        db.query(func.max(Assessment.id).label("latest_id"))
-        .group_by(Assessment.repository_id)
-        .subquery()
-    )
-    query = db.query(Finding).join(Assessment).filter(Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id)))
-    if severity:
-        query = query.filter(Finding.severity == severity.lower())
-    return [
-        {"id": f.id, "assessment_id": f.assessment_id, "repository_id": f.assessment.repository_id,
-         "repository_name": f.repository_name or f.assessment.repository.name,
-         "rule_id": f.rule_id, "status": f.status, "severity": f.severity, "title": f.title,
-         "description": f.description, "recommendation": f.recommendation,
-         "weight": f.weight, "contribution": f.contribution}
-        for f in query.order_by(Finding.id.desc()).all()
-    ]
+async def findings(severity: str | None = None, service: AssessmentService = Depends(get_assessment_service)):
+    return service.current_findings(severity)
 
 
 @router.get("/history", response_model=list[AssessmentRead])
-async def history(repository_id: str | None = None, db: Session = Depends(get_db), limit: int = Query(default=100, ge=1, le=500)):
-    query = db.query(Assessment)
+async def history(
+    repository_id: str | None = None,
+    limit: int = Query(default=100, ge=1, le=100),
+    service: AssessmentService = Depends(get_assessment_service),
+):
+    records = service.history(limit)
     if repository_id:
-        query = query.filter(Assessment.repository_id == repository_id)
-    return query.order_by(Assessment.assessed_at.desc()).limit(limit).all()
+        records = [record for record in records if record["repository_id"] == repository_id]
+    return records
 
 
 @router.get("/overview")
-async def overview(db: Session = Depends(get_db)):
-    repositories = db.query(Repository).all()
-    assessments = db.query(Assessment).order_by(Assessment.assessed_at.desc()).all()
-    latest = {}
-    for item in assessments:
-        latest.setdefault(item.repository_id, item)
-    scores = [item.score for item in latest.values()]
-    latest_assessment_ids = (
-        db.query(func.max(Assessment.id).label("latest_id"))
-        .group_by(Assessment.repository_id)
-        .subquery()
-    )
-    findings = db.query(Finding).join(Assessment).filter(Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id))).count()
-    return {
-        "repository_count": len(repositories),
-        "assessed_count": len(latest),
-        "average_score": round(sum(scores) / len(scores), 1) if scores else 0.0,
-        "finding_count": findings,
-        "compliance": {status: sum(1 for item in latest.values() if item.status == status) for status in ("compliant", "mostly-compliant", "needs-attention", "non-compliant")},
-    }
+async def overview(service: AssessmentService = Depends(get_assessment_service)):
+    return service.overview()
 
 
 @router.get("/dashboard/summary")
-async def dashboard_summary(db: Session = Depends(get_db)):
-    repositories = db.query(Repository).all()
-    assessments = db.query(Assessment).order_by(Assessment.assessed_at.desc()).all()
-    latest = {}
-    for item in assessments:
-        latest.setdefault(item.repository_id, item)
-    latest_assessment_ids = (
-        db.query(func.max(Assessment.id).label("latest_id"))
-        .group_by(Assessment.repository_id)
-        .subquery()
-    )
-    critical_findings = db.query(Finding).join(Assessment).filter(
-        Assessment.id.in_(db.query(latest_assessment_ids.c.latest_id)),
-        Finding.severity == "critical",
-    ).count()
-    scores = [item.score for item in latest.values()]
-    return {
-        "total_repositories": len(repositories),
-        "compliant_repositories": sum(1 for item in latest.values() if item.status == "PASS"),
-        "repositories_requiring_attention": sum(1 for item in latest.values() if item.status != "PASS"),
-        "critical_findings": critical_findings,
-        "overall_governance_score": round(sum(scores) / len(scores), 1) if scores else 0.0,
-    }
+async def dashboard_summary(service: AssessmentService = Depends(get_assessment_service)):
+    return service.dashboard_summary()
 
 
 @router.get("/settings")
-async def settings(settings: Settings = Depends(get_settings)):
+async def settings(
+    app_settings: Settings = Depends(get_settings),
+    session: dict = Depends(require_session),
+):
     return {
-        "app_name": settings.app_name,
-        "integration_base_url": settings.integration_base_url,
-        "integration_timeout_seconds": settings.integration_timeout_seconds,
-        "database_configured": settings.database_url.startswith("sqlite"),
+        "app_name": app_settings.app_name,
         "mode": "read-only",
+        "identity_provider": "Microsoft Entra ID" if not session.get("demo_mode") else "Local demo",
+        "organization": session.get("organization"),
+        "storage": "ephemeral session memory",
+        "database_configured": False,
+        "integration_timeout_seconds": app_settings.integration_timeout_seconds,
     }

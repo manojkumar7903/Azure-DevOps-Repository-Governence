@@ -1,13 +1,13 @@
 import type { Assessment, Finding, Overview, Repository, Settings } from '../types/api';
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8001').replace(/\/$/, '');
+const baseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const requestTimeoutMs = 15000;
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), requestTimeoutMs);
   try {
-    const response = await fetch(`${baseUrl}/api/v1${path}`, { ...init, signal: controller.signal });
+    const response = await fetch(`${baseUrl}/api/v1${path}`, { credentials: 'same-origin', ...init, signal: controller.signal });
     const body = await response.text();
     let payload: unknown;
     try { payload = body ? JSON.parse(body) : undefined; } catch { throw new Error(`Invalid JSON response (${response.status})`); }
@@ -31,6 +31,15 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export const api = {
+  authSession: async () => {
+    const response = await fetch(`${baseUrl}/auth/session`, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error('Unable to verify your sign-in session');
+    return response.json() as Promise<{ authenticated: boolean; sign_in_available: boolean; demo_mode?: boolean; display_name?: string; username?: string; organization?: string }>;
+  },
+  logout: async () => {
+    const response = await fetch(`${baseUrl}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
+    if (!response.ok) throw new Error('Unable to sign out');
+  },
   overview: () => get<Overview>('/overview'),
   repositories: () => get<Repository[]>('/repositories'),
   repository: (id: string) => get<Repository>(`/repositories/${encodeURIComponent(id)}`),

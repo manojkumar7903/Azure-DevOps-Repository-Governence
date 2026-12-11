@@ -1,13 +1,17 @@
+from app.api.auth import router as auth_router, session_for_request
 from app.core.config import Settings, get_settings
 from app.schemas.models import Health, Policy, Project, Repository
 from app.services.repository_service import RepositoryService
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 router = APIRouter(prefix="/api/v1")
 
 
-def get_service(settings: Settings = Depends(get_settings)) -> RepositoryService:
-    return RepositoryService(settings)
+def get_service(request: Request, settings: Settings = Depends(get_settings)) -> RepositoryService:
+    if settings.app_mode.lower() == "mock":
+        return RepositoryService(settings)
+    user_session = session_for_request(request)
+    return RepositoryService(settings, user_session.access_token, user_session.organization)
 
 
 @router.get("/health", response_model=Health)
