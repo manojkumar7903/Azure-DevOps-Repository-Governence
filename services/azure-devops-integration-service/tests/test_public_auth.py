@@ -79,6 +79,14 @@ def test_enforced_production_configuration():
     assert settings.entra_configured
 
 
+def test_https_public_url_cannot_start_in_mock_mode():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Settings(app_mode="mock", public_app_url="https://public.example.org")
+
+
 def test_login_rejects_invalid_org_and_unconfigured_identity_provider(monkeypatch):
     monkeypatch.setattr(auth, "get_settings", lambda: Settings(app_mode="entra"))
     client = TestClient(app)
