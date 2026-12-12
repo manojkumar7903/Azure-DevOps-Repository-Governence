@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Box, Button, Card, CardContent, Container, Divider, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Container, Dialog, DialogContent, DialogTitle, Divider, Link, Stack, TextField, Typography } from '@mui/material';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import DomainOutlinedIcon from '@mui/icons-material/DomainOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -14,6 +14,7 @@ export default function ConnectPage({ signInAvailable, error }: ConnectPageProps
   const [organization, setOrganization] = useState('');
   const [validationError, setValidationError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const connect = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -60,9 +61,22 @@ export default function ConnectPage({ signInAvailable, error }: ConnectPageProps
               <Typography variant="body2" color="text.secondary">No PAT is requested. Repository and assessment data stay in short-lived session memory and are cleared when the session expires.</Typography>
             </Stack>
             <Typography variant="caption" display="block" color="text.secondary" mt={2}>Access is limited to the organization you enter and the permissions granted by your account.</Typography>
+            <Button variant="text" size="small" onClick={() => setPrivacyOpen(true)} sx={{ mt: 1, px: 0 }}>Data &amp; privacy</Button>
           </CardContent>
         </Card>
       </Box>
+      <Dialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>How this dashboard handles your data</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2}>
+            <Typography><strong>Access:</strong> Microsoft Entra delegates your existing read-only Azure DevOps access. We do not ask for or store a PAT.</Typography>
+            <Typography><strong>Token:</strong> An access token stays in Integration Service memory and is never sent to frontend JavaScript.</Typography>
+            <Typography><strong>Repository data:</strong> Inventory, findings, and assessment history are kept in temporary server memory for your session; they are not written to a database.</Typography>
+            <Typography><strong>Retention:</strong> Session data is cleared on sign-out, expiry, or service restart.</Typography>
+            <Typography><strong>Actions:</strong> The app reads governance settings only. It cannot change repositories, policies, permissions, branches, or pull requests.</Typography>
+          </Stack>
+        </DialogContent>
+      </Dialog>
     </Container>
   </Box>;
 }
